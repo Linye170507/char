@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{# ============================================================
+   index.html —— 首页（角色档案画廊）
+   ------------------------------------------------------------
+   · pagehead  ：副标题横幅（档案集名称 + 世界观简介）
+   · content   ：工具栏（搜索/三种视图/横廊/筛选/今日角色/新建/批量）
+                + 批量操作条 + 角色画廊容器 + 隐藏分享图渲染区
+   · 画廊渲染、拖拽排序、详情抽屉、图集预览、沉浸阅读、分享图、
+     批量拼接图等全部逻辑由 /static/js/app.js 驱动
+   ============================================================ #}
+
+{% block pagehead %}
+<div id="page-banner">
+    <div class="banner-card">
+        <div>
+            <div class="banner-name">{{ system_name }}</div>
+            {% if system_subtitle %}<div class="banner-sub">{{ system_subtitle }}</div>{% endif %}
+            <div class="text-xs" id="banner-hint" style="opacity:.6;margin-top:4px" title="前往「系统设置」即可修改系统名称与副标题介绍">💡 系统名称与副标题介绍可在「系统设置」中修改<span id="banner-hint-close" style="margin-left:8px;cursor:pointer;opacity:.75;font-size:12px;line-height:1" title="不再显示此提示">&times;</span></div>
+            <script>
+            (function () {
+                try {
+                    var K = "oc_banner_hint_closed";
+                    var hint = document.getElementById("banner-hint");
+                    if (!hint) return;
+                    if (localStorage.getItem(K) === "1") { hint.remove(); return; }
+                    document.getElementById("banner-hint-close").onclick = function () {
+                        try { localStorage.setItem(K, "1"); } catch (e) {}
+                        hint.remove();
+                    };
+                } catch (e) {}
+            })();
+            </script>
+        </div>
+        <!-- 资料完成度速览卡：home-tools.js 拉取 /api/characters/completeness 填充
+             （「七维全齐」角色占比）；点击可打开全站完成度仪表盘 -->
+        <div class="banner-comp" id="banner-comp" role="button" tabindex="0"
+             title="点击查看全站资料完成度仪表盘" aria-label="资料完成度速览，点击查看详情">
+            <div class="banner-comp-ring" id="banner-comp-ring" style="--comp-pct:0">
+                <span id="banner-comp-pct">--</span>
+            </div>
+            <div class="banner-comp-text">
+                <div class="banner-comp-title">资料完成度</div>
+                <div class="banner-comp-sub" id="banner-comp-sub">统计中…</div>
+            </div>
+        </div>
+        <div class="banner-note">角色档案</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+    <!-- ===== 工具栏：搜索 / 视图切换 / 筛选 / 编辑入口（「★ 今日角色」已迁移至书房模块） ===== -->
+    <div class="paper" style="padding: 12px 16px; margin-bottom: 16px;">
+        <div class="flex items-center gap-2" style="flex-wrap: wrap;">
+            <!-- 搜索 + 筛选：统一的「搜索入口」组合（关键词与多条件筛选相邻，视觉成组；居左） -->
+            <div class="flex items-center gap-1">
+                <input id="search-inp" class="inp" style="max-width: 280px; width: 100%;"
+                       placeholder="搜索角色名称 / 故事内容…" autocomplete="off">
+                <!-- 筛选浮层（标签 / 分组 / 状态） -->
+                <div class="pop-rel">
+                    <button class="btn btn-outline btn-sm" id="filter-btn" title="按标签 / 分组 / 状态 / 合集 / 世界观多条件叠加筛选">筛选<span id="filter-count" class="text-xs"></span><span class="tb-caret" aria-hidden="true">▾</span></button>
+                    <div id="filter-panel" class="pop-card hidden"></div>
+                </div>
+            </div>
+            <span class="tb-spacer" aria-hidden="true"></span>
+            <!-- 视图组：文字标签 + 连体分段控件（.on 表示当前激活；JS 按 [data-view] 属性绑定，与容器结构解耦） -->
+            <div class="tb-group">
+                <span class="tb-label">视图</span>
+                <div class="view-seg" role="group" aria-label="视图切换">
+                    <button class="btn btn-outline btn-sm" data-view="grid" title="网格视图">▦ 网格</button>
+                    <button class="btn btn-outline btn-sm" data-view="list" title="列表视图">☷ 列表</button>
+                    <button class="btn btn-outline btn-sm" data-view="waterfall" title="大图瀑布流">▥ 瀑布</button>
+                    <button class="btn btn-outline btn-sm" data-view="storygroups" title="按故事分组堆叠展示（多对多）">▤ 分组</button>
+                    <button class="btn btn-outline btn-sm" id="hscroll-btn" title="横向长画廊（滚轮左右滑动）">⇆ 横廊</button>
+                </div>
+            </div>
+            <span class="tb-spacer" aria-hidden="true"></span>
+            <!-- 操作组：标签 + 编辑模式专属入口（浏览模式下按钮由 CSS 自动隐藏）+ 低频工具收纳，靠右 -->
+            <div class="tb-group">
+                <span class="tb-label">操作</span>
+                <button class="btn btn-sm" id="new-char-btn" data-edit-only title="创建新的角色档案">＋ 新建角色</button>
+                <button class="btn btn-outline btn-sm" id="import-pack-btn" data-edit-only
+                        title="导入角色数据包（.zip 角色包），支持一次选择多个角色包批量导入，并自动补全跨包人际关系">⬆ 导入角色包</button>
+                <input type="file" id="import-pack-file" accept=".zip" multiple style="display:none">
+                <!-- 角色对比：并排对比两个角色或两套状态（原「⋯ 更多」下拉已移除） -->
+                <button class="btn btn-outline btn-sm" id="compare-btn" title="并排对比两个角色或两套状态（C-N3）">⚖ 角色对比</button>
+                <button class="btn btn-outline btn-sm" id="order-char-btn" data-edit-only
+                        title="打开顺序调整弹窗：拖拽 / ▲▼ 微调，或按拼音、创建时间一键排序">≡ 调整顺序</button>
+                <button class="btn btn-outline btn-sm" id="batch-btn" data-edit-only title="勾选多个角色进行批量操作 / 生成拼接图">▣ 批量选择</button>
+            </div>
+        </div>
+        <!-- 当前生效的筛选条件汇总（点击可直接移除对应条件） -->
+        <div id="active-filters" class="flex items-center gap-2 mt-2" style="flex-wrap: wrap;"></div>
+    </div>
+
+    <!-- ===== 画廊功能提示条：拖拽禁用原因（如有）+ 角色总量信息 ===== -->
+    <div id="gallery-hint" class="gallery-hint hidden">
+        <span id="ghint-drag-warn" class="ghint-drag-warn hidden"></span>
+        <span class="ghint-count">🗂 当前系统共存储 <b id="ghint-count-num">0</b> 个角色档案</span>
+        <span class="ghint-em-sep ghint-editmode" aria-hidden="true"></span>
+        <span class="ghint-editmode" title="编辑模式下可新建角色、导入角色包与批量管理">✏️ 切换到<b>编辑模式</b>可新建 / 导入 / 批量管理角色</span>
+    </div>
+
+    <!-- ===== 批量操作条（批量选择模式下显示，编辑模式专属） ===== -->
+    <div id="batch-bar" data-edit-only>
+        <span class="text-sm">已选中 <span class="b-count" id="batch-count">0</span> 名角色</span>
+        <button class="btn btn-outline btn-xs" id="batch-selall" title="勾选当前列表全部角色">全选</button>
+        <button class="btn btn-outline btn-xs" id="batch-invert" title="反转当前勾选状态">反选</button>
+        <button class="btn btn-outline btn-xs" id="batch-clear" title="取消全部勾选">清空</button>
+        <button class="btn btn-outline btn-xs" id="batch-dimfilter" title="按标签 / 故事分组 / 世界观 / 故事合集筛选角色，并把命中的角色批量加入勾选">🔍 按条件筛选</button>
+        <span style="width: 6px;"></span>
+        <button class="btn btn-outline btn-xs" id="batch-tags" title="为选中角色统一添加 / 移除标签">批量标签</button>
+        <button class="btn btn-outline btn-xs" id="batch-groups" title="为选中角色统一调整故事分组">批量分组</button>
+        <button class="btn btn-outline btn-xs" id="batch-status" title="为选中角色统一设置存在状态">批量状态</button>
+        <button class="btn btn-outline btn-xs" id="batch-pin" title="将选中角色置顶展示">批量置顶</button>
+        <button class="btn btn-outline btn-xs" id="batch-unpin" title="取消选中角色的置顶">取消置顶</button>
+        <button class="btn btn-gold btn-xs" id="batch-collage" title="将选中角色的立绘与名字拼接为一张大图">生成拼接图</button>
+        <button class="btn btn-outline btn-xs" id="batch-pack" title="将选中的角色逐个导出为独立角色包（浏览器可能询问是否允许多个文件下载）">导出角色包</button>
+        <button class="btn btn-gold btn-xs" id="batch-book" title="将选中角色合订导出为「档案集合书」：封面页 + 目录页 + 角色页纵向拼接为一张长图 PNG">📚 集合书</button>
+        <button class="btn btn-danger btn-xs" id="batch-del" title="将选中的角色移入回收站（可恢复）">批量删除</button>
+        <a class="help-q" href="/help#h-batch" title="查看批量操作帮助说明">?</a>
+        <span style="flex: 1;"></span>
+        <span class="warn-line gold" style="flex:0 0 auto;max-width:340px">批量删除会移入回收站，可在回收站恢复；确认无误后再在回收站中彻底删除。</span>
+        <button class="btn btn-outline btn-xs" id="batch-exit">退出批量模式</button>
+    </div>
+
+    <!-- ===== 角色画廊（app.js 渲染：骨架屏 / 卡片 / 空状态） ===== -->
+    <div id="gallery" class="mode-grid"></div>
+</div>
+
+<!-- ===== 分享图渲染区（移出屏幕外，html2canvas 截图用，不参与页面展示） ===== -->
+<div id="share-stage">
+    <div class="share-card" id="share-card">
+        <div class="share-card-inner">
+            <div class="share-head" id="share-head">档案馆藏</div>
+            <div class="share-cover"><img id="share-cover-img" alt="角色立绘"></div>
+            <div class="share-name" id="share-name"></div>
+            <div class="share-status-row"><span id="share-status"></span></div>
+            <div class="share-intro" id="share-intro"></div>
+            <div class="share-tags" id="share-tags"></div>
+            <div class="share-foot" id="share-foot"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- html2canvas：分享图与批量拼接图依赖 -->
+<script src="/static/vendor/html2canvas.min.js"></script>
+<!-- 独立工具模块（集合书 / 拼接图 / 完成度 / 对比），须先于 app.js 加载 -->
+<script src="/static/js/home-tools.js?v=202610134"></script>
+<script src="/static/js/today.js?v=202610099"></script>
+{% if edit_mode == '1' %}
+<!-- 编辑功能包（约 4000 行）：仅编辑模式首帧急加载，浏览模式由 app.js 在点击编辑入口时动态注入。
+     顺序保证（关键）：必须在 app.js **之前**同步执行注册 window.OC.editFactory 工厂——
+     app.js 启动段在顶层同步执行到实例化语句（无 await 前置），若工厂晚于该语句注册，
+     实例化会被永久跳过：OC.edit 缺失 → 卡片无拖拽手柄、拖拽/批量等编辑增强监听全部不注册 -->
+<script src="{{ edit_chunk_js }}"></script>
+{% endif %}
+<script src="{{ app_js }}"></script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{# ================= 世界观补充资料库 ================= #}
+{% block content %}
+<div class="page-wrap">
+
+    <!-- 标题区：左侧标题+副标题，右侧新建按钮（编辑模式才显示） -->
+    <div class="sec-title">
+        <span>世界观资料库</span>
+        <span class="help-q" title="图文设定集：背景故事、世界设定、补充资料">?</span>
+        <button id="world-new" class="btn btn-sm inline-flex-item" data-edit-only style="margin-left:auto">＋ 新建资料条目</button>
+    </div>
+
+    <!-- 统计条：条目 / 字数 / 图集 / 图片 / 关联角色 + 最近编辑（由 world.js 填充） -->
+    <div id="world-stats" class="world-stats hidden"></div>
+
+    <!-- 顶部全局筛选工具栏：分类导航 + 关键词搜索 + 排序 + 一致性检查 + 当前条数 -->
+    <div class="flex items-center gap-2" style="margin-bottom:14px;flex-wrap:wrap">
+        <div id="world-catbar" class="wc-grpbar"></div>
+        <input id="world-search" class="inp" placeholder="搜索标题 / 正文 / 图集 / 标注…" style="max-width:340px">
+        <select id="world-sort" class="inp inp-sm" style="width:auto" title="条目排序方式（默认为手动排序，置顶优先）">
+            <option value="">↕ 默认排序</option>
+            <option value="title">按标题</option>
+            <option value="updated">按最近更新</option>
+        </select>
+        <button id="world-consistency" class="btn btn-outline btn-sm" data-edit-only
+                title="一键体检全部条目：[[断链]]、@提及失效、重复标题、插图文件缺失、空正文">✅ 一致性检查</button>
+        <button id="world-batch-btn" class="btn btn-outline btn-sm" data-edit-only
+                title="进入批量操作模式：点选条目后可批量删除 / 置顶 / 设置分类">☑ 批量操作</button>
+        <span id="world-count" class="text-sm text-muted" style="white-space:nowrap"></span>
+    </div>
+
+    <!-- 批量操作条（进入批量模式后显示） -->
+    <div id="world-batch-bar" class="batch-bar">
+        <span class="b-count">已选 0 条</span>
+        <button type="button" id="wb-selall" class="btn btn-outline btn-xs">全选</button>
+        <button type="button" id="wb-invert" class="btn btn-outline btn-xs">反选</button>
+        <button type="button" id="wb-clear" class="btn btn-outline btn-xs">清除</button>
+        <button type="button" id="wb-pin" class="btn btn-outline btn-xs">📌 置顶</button>
+        <button type="button" id="wb-unpin" class="btn btn-outline btn-xs">取消置顶</button>
+        <button type="button" id="wb-cat" class="btn btn-outline btn-xs">🗂 设置分类</button>
+        <button type="button" id="wb-del" class="btn btn-danger btn-xs">🗑 删除</button>
+        <span style="flex:1"></span>
+        <button type="button" id="wb-exit" class="btn btn-outline btn-xs" title="退出批量操作模式">✕ 退出批量</button>
+    </div>
+
+    <!-- 条目容器（由 world.js 渲染 .world-card） -->
+    <div id="world-list"></div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/html2canvas.min.js"></script>
+<script src="/static/js/world.js?v=202610144"></script>
+{% endblock %}

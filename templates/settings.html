@@ -1,0 +1,746 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-wrap">
+
+    <div class="set-body">
+    {# 左侧锚点目录：条目由内联脚本从各设置区块标题自动收集（含滚动高亮），后续新增区块零维护 #}
+    <aside id="set-toc" class="set-toc">
+        <div class="set-toc-title">设置目录</div>
+        <nav id="set-toc-list"></nav>
+    </aside>
+
+    <div class="set-main">
+
+    <!-- ================= 档案集信息 ================= -->
+    <div class="paper" id="set-basic" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">档案集信息<span class="help-q" title="自定义整套档案库的名称与简介。修改系统名称后，导航栏大标题、浏览器标签标题、PDF 文档标题、备份压缩包文件名、分享图页脚将同步更新；副标题显示在首页顶部，最多约 120 字。全局剧透默认状态仅对从未手动切换过剧透开关的浏览器生效，用户页面临时切换后以个人选择为准。「显示档案编号」开启后首页角色卡与打印 / 长图档案书均显示编号；编号可在各角色的编辑弹窗中自定义（正整数），未设置时显示角色 ID。">?</span></div>
+
+        <label class="lbl" for="sys-name">系统名称</label>
+        <input id="sys-name" class="inp" value="{{ system_name }}" placeholder="角色档案展柜系统">
+
+        <label class="lbl" for="sys-sub">副标题介绍</label>
+        <textarea id="sys-sub" class="inp" rows="2" maxlength="120" placeholder="可写世界观的简短介绍">{{ system_subtitle }}</textarea>
+
+        <label class="lbl mt-3">全局剧透默认状态</label>
+        <label class="flex items-start gap-2" style="cursor:pointer;font-size:13px;">
+            <input type="radio" name="spoiler-default" value="0">
+            <span><b>默认遮挡</b>（推荐）—— 剧透内容初始为模糊遮挡，点击后揭示。</span>
+        </label>
+        <label class="flex items-start gap-2 mt-2" style="cursor:pointer;font-size:13px;">
+            <input type="radio" name="spoiler-default" value="1">
+            <span><b>默认全部显示</b> —— 对所有浏览者默认展开全部剧透内容。</span>
+        </label>
+        <div class="text-xs text-muted mt-2">该设置对从未手动切换过剧透开关的浏览器生效；用户页面临时切换后以个人选择为准。</div>
+
+        <label class="lbl mt-3">档案编号显示</label>
+        <label class="flex items-start gap-2" style="cursor:pointer;font-size:13px;">
+            <input type="checkbox" id="show-arch-no" value="1">
+            <span><b>显示档案编号（No.xx）</b></span>
+        </label>
+
+        <div class="flex items-center gap-2 mt-3">
+            <button id="save-basic" class="btn btn-sm" data-edit-only>保存档案集信息</button>
+            <span id="browse-tip" class="text-xs text-muted hidden">当前为浏览模式，切换为编辑模式后才能修改</span>
+        </div>
+    </div>
+
+    <!-- ================= 编辑模式密码 ================= -->
+    <div class="paper" id="set-pwd" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">编辑模式密码<span class="help-q" title="未设置密码时，进入编辑模式无需输入密码；设置密码后，每次切换至编辑模式需先解锁。">?</span></div>
+
+        <label class="lbl" for="pwd-new">新密码</label>
+        <input id="pwd-new" type="password" class="inp" placeholder="设置新密码（留空则不修改）">
+
+        <label class="flex items-center gap-2 mt-3" style="cursor:pointer;">
+            <input id="pwd-clear" type="checkbox">
+            <span class="text-sm text-muted">清除已设置的密码（之后进入编辑模式不再需要密码）</span>
+        </label>
+
+        <div class="mt-3">
+            <button id="save-pwd" class="btn btn-sm" data-edit-only>保存密码设置</button>
+        </div>
+    </div>
+
+    <!-- ================= 备份 / 恢复 ================= -->
+    <div class="paper" id="set-backup" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">备份 / 恢复
+            <a class="help-q" href="/help#h-backup" title="查看备份与恢复帮助说明｜一键备份导出为 zip 压缩包，包含全部用户数据（角色 / 世界观 / 合集 / 书房 / 快照 / 日志 / 设置）与全部图片资源；浏览模式也可随时导出。">?</a>
+        </div>
+
+        <!-- 导出：任何模式可用 -->
+        <div>
+            <a class="btn" href="/api/backup/export">⬇ 一键备份导出（用户产生的全部数据）</a>
+        </div>
+
+        <!-- 恢复：仅编辑模式可见 -->
+        <div class="mt-4 pt-3" style="border-top:1px dashed var(--line);">
+            <div data-edit-only class="flex flex-col flex-item gap-3">
+                <div class="text-sm font-bold" style="color:var(--brown-d);">从备份恢复数据</div>
+                <div>
+                    <label class="lbl" for="import-file">选择备份文件（.zip）</label>
+                    <input id="import-file" type="file" class="inp" accept=".zip">
+                </div>
+                <div>
+                    <label class="lbl">导入方式</label>
+                    <label class="flex items-start gap-2" style="cursor:pointer;font-size:13px;">
+                        <input type="radio" name="import-mode" id="imp-append" value="append" checked>
+                        <span><b>追加导入</b>（推荐）—— 保留现有数据并入备份内容，自动处理同名冲突。</span>
+                    </label>
+                    <label class="flex items-start gap-2 mt-2" style="cursor:pointer;font-size:13px;">
+                        <input type="radio" name="import-mode" id="imp-overwrite" value="overwrite">
+                        <span><b>覆盖导入</b> —— 清空现有档案后完整恢复备份包中的全部数据。</span>
+                    </label>
+                    <span class="warn-line mt-2">⚠ 覆盖导入会清空当前全部用户数据（角色、关系、资料、合集、日志、设置等）后按备份包完整恢复，且不可撤销，操作前建议先导出备份。</span>
+                </div>
+                <div>
+                    <button id="import-btn" class="btn btn-outline btn-sm">开始导入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 版本历史 ================= -->
+    <div class="paper" id="set-versions" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">版本历史
+            <a class="help-q" href="/help#h-versions" title="查看版本快照与回滚帮助说明｜每次保存角色档案或世界观资料条目时，系统会自动留存一份完整版本快照，可在编辑弹窗的【🕘 历史版本】中对比差异或一键回滚。每个对象保留快照数量上限范围为 1–200，超出上限后最旧的快照自动删除；也可以在编辑弹窗的历史版本面板里手动清理单个 / 全部旧快照。">?</a>
+        </div>
+        <label class="lbl" for="snap-limit">每个对象保留快照数量上限</label>
+        <input id="snap-limit" type="number" min="1" max="200" class="inp" style="max-width:160px;" placeholder="30">
+        <div class="mt-3">
+            <button id="save-snap" class="btn btn-sm" data-edit-only>保存版本设置</button>
+        </div>
+    </div>
+
+    <!-- ================= 启动自动备份 ================= -->
+    <div class="paper" id="set-autobackup" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">启动自动备份
+            <a class="help-q" href="/help#h-autobackup" title="查看启动自动备份帮助说明｜开启后，每次启动本程序都会在服务启动时自动生成一份带时间戳的完整备份包（与「一键备份导出」同口径，包含用户产生的全部数据与图片资源；不会覆盖旧备份）。保留备份数量范围 1–500；仅自动管理文件名含「_自动备份_」的 zip，超出数量后自动删除最旧的备份，手动下载的备份不受影响。">?</a>
+        </div>
+
+        <label class="flex items-center gap-2" style="cursor:pointer;font-size:14px;">
+            <input id="ab-on" type="checkbox">
+            <span><b>程序启动时自动备份</b></span>
+        </label>
+
+        <label class="lbl mt-3" for="ab-dir">备份文件输出文件夹（本地路径）</label>
+        <input id="ab-dir" type="text" class="inp" placeholder="留空则使用程序目录下的 backups 文件夹">
+        <div class="text-xs text-muted mt-2" id="ab-effective">当前生效目录：—</div>
+
+        <label class="lbl mt-3" for="ab-keep">保留备份文件最大数量</label>
+        <input id="ab-keep" type="number" min="1" max="500" class="inp" style="max-width:160px;" placeholder="10">
+
+        <div class="flex items-center gap-2 mt-3" style="flex-wrap:wrap;">
+            <button id="save-ab" class="btn btn-sm" data-edit-only>保存自动备份设置</button>
+            <button id="run-ab" class="btn btn-outline btn-sm" data-edit-only
+                    title="不重启程序，立即按当前设置执行一次自动备份">立即备份一次</button>
+        </div>
+    </div>
+
+    <!-- ================= 数据完整性校验 ================= -->
+    <div class="paper" id="set-integrity" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">数据完整性校验与一键修复
+            <a class="help-q" href="/help#h-integrity" title="查看数据校验与修复帮助说明｜程序每次启动都会自动进行一次只读体检；也可以在此手动校验。检查项：磁盘图片丢失、孤立外键引用、失效标签 / 分组关联、孤立图集 / 属性 / 浏览记录等脏数据。">?</a>
+        </div>
+        <div id="integ-last" class="text-sm" style="line-height:1.9;"></div>
+        <div class="flex items-center gap-2 mt-3" style="flex-wrap:wrap;">
+            <button id="integ-check" class="btn btn-outline btn-sm" title="只检查不修改，输出问题报告">🔍 立即校验</button>
+            <button id="integ-repair" class="btn btn-sm" data-edit-only title="清理数据库中的失效引用与孤立记录">🛠 校验并一键修复</button>
+        </div>
+        <div class="warn-line gold mt-3">一键修复<b>只会清理数据库层面的无效引用</b>，绝不会主动删除磁盘上的任何图片文件，可放心执行。</div>
+    </div>
+
+    <!-- ================= 清理未引用章节图片 ================= -->
+    <div class="paper" id="set-imgclean" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">清理未引用章节图片<span class="help-q" title="扫描章节插图目录，列出全库零引用且超过 7 天保护期的文件（引用比对覆盖章节正文、各类封面、图集，含回收站中数据恢复所需）。">?</span></div>
+        <div id="orph-last" class="text-sm" style="line-height:1.9;"></div>
+        <div class="flex items-center gap-2 mt-3" style="flex-wrap:wrap;">
+            <button id="orph-scan" class="btn btn-outline btn-sm">🔍 扫描孤儿插图</button>
+            <button id="orph-purge" class="btn btn-sm hidden" data-edit-only>🗑 删除选中文件</button>
+        </div>
+        <div class="warn-line gold mt-3">仅列出超过 <b>7 天</b>保护期且全库零引用的文件；删除前逐项勾选并二次确认，服务端删除时会<b>再次执行引用比对</b>，绝不误删仍在使用的文件。</div>
+    </div>
+
+    <!-- ================= 好感度展示自定义 ================= -->
+    <div class="paper" id="set-aff" style="padding:22px;margin-bottom:20px;">
+        <div class="sec-title" style="margin-top:0;">好感度展示自定义
+            <a class="help-q" href="/help#h-affections" title="查看好感度功能帮助说明｜自定义角色详情页与好感统计页的区间标签（文字 / 范围 / 配色）与人际关系分组名称；保存后全站即时生效。">?</a>
+        </div>
+
+        <div class="text-sm font-bold" style="color:var(--brown-d);">区间标签（按数值由冷到暖排列）</div>
+        <div id="aff-bins-box" class="aff-bins-box mt-2"></div>
+        <button id="aff-bin-add" class="btn btn-outline btn-xs mt-2" data-edit-only>＋ 添加区间</button>
+
+        <div class="text-sm font-bold mt-4" style="color:var(--brown-d);">人际关系分组名称（点击分组右侧 ✕ 移除，在输入框中回车添加）</div>
+        <div id="aff-groups-box" class="aff-groups-box mt-2"></div>
+        <input id="aff-group-new" class="inp mt-2" style="max-width:220px;" data-edit-only
+               placeholder="输入新分组名称后回车添加">
+
+        <div class="flex items-center gap-2 mt-3">
+            <button id="save-aff" class="btn btn-sm" data-edit-only>保存好感度设置</button>
+            <button id="reset-aff" class="btn btn-sm btn-outline" data-edit-only title="恢复默认区间与默认分组">恢复默认</button>
+        </div>
+    </div>
+
+    <!-- ================= 清空数据重新开始 ================= -->
+    <div class="paper" id="set-reset" style="padding:22px;margin-bottom:20px;border-color:var(--danger);">
+        <div class="sec-title" style="margin-top:0;">清空数据重新开始
+            <a class="help-q" href="/help#h-faq" title="查看清空数据常见问题｜一键删除角色、世界观、故事合集、素材库、标签分组、回收站、快照草稿等全部用户创作内容，让档案库恢复初始空白状态。系统本身设置会保留，新手引导将重新出现。">?</a>
+        </div>
+
+        <div class="flex items-center gap-2 mt-3">
+            <button id="reset-data" class="btn btn-danger btn-sm" data-edit-only>🗑 清空全部数据</button>
+            <span id="reset-tip" class="text-xs text-muted hidden">当前为浏览模式，切换为编辑模式后才能操作</span>
+        </div>
+        <div class="warn-line strong mt-3">⚠ 此操作将<b>永久删除</b>全部创作内容与磁盘图片，删除后<b>不可恢复</b>；操作前强烈建议先「一键备份导出」。</div>
+    </div>
+
+    </div><!-- /set-main -->
+    </div><!-- /set-body -->
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+    // 等待公共脚本初始化（加载系统设置与 EDIT_MODE、绑定导航与模式开关）
+    await window.commonReady;
+
+    /* ---------------- 浏览模式提示显隐 ---------------- */
+    const tip = $('#browse-tip');
+    if (tip) tip.classList.toggle('hidden', window.EDIT_MODE);
+    const resetTip = $('#reset-tip');
+    if (resetTip) resetTip.classList.toggle('hidden', window.EDIT_MODE);
+
+    /* ---------------- 全局剧透默认状态回显 ---------------- */
+    const sd = window.SETTINGS.spoiler_default === '1' ? '1' : '0';
+    const sdRadio = document.querySelector('input[name="spoiler-default"][value="' + sd + '"]');
+    if (sdRadio) sdRadio.checked = true;
+
+    /* ---------------- 档案编号显示开关回显 ---------------- */
+    const archNoChk = $('#show-arch-no');
+    if (archNoChk) archNoChk.checked = window.SETTINGS.show_archive_no === '1';
+
+    /* ---------------- 保存档案集信息 ---------------- */
+    $('#save-basic').addEventListener('click', async () => {
+        const name = $('#sys-name').value.trim();
+        const sub = $('#sys-sub').value.trim();
+        // 全局剧透默认状态（除档案集名称外其余设置允许为空；剧透默认值取选中的单选项）
+        let spoilerDefault = '0';
+        document.querySelectorAll('input[name="spoiler-default"]').forEach(r => {
+            if (r.checked) spoilerDefault = r.value;
+        });
+        const showArchNo = archNoChk && archNoChk.checked ? '1' : '0';
+        try {
+            const r = await api('/api/system', {
+                method: 'POST',
+                body: { system_name: name, system_subtitle: sub, spoiler_default: spoilerDefault, show_archive_no: showArchNo },
+            }, 'save-basic');
+            toast('系统设置已保存');
+            // 实时生效：同步浏览器标签标题与导航栏大标题（无需刷新）
+            document.title = r.system_name;
+            const sn = $('.sys-name');
+            if (sn) sn.textContent = r.system_name;
+        } catch (e) {
+            toast(e.message, 'error');
+        }
+    });
+
+    /* ---------------- 保存编辑密码 ---------------- */
+    $('#save-pwd').addEventListener('click', async () => {
+        const pwd = $('#pwd-new').value;
+        const clear = $('#pwd-clear').checked;
+        if (!pwd && !clear) { toast('未做修改：请输入新密码或勾选清除密码', 'info'); return; }
+        const body = {};
+        if (pwd) body.edit_password = pwd;      // 仅当非空才更新密码
+        if (clear) body.clear_password = true;  // 勾选则清除密码
+        try {
+            await api('/api/system', { method: 'POST', body }, 'save-pwd');
+            toast(clear ? '密码已清除' : '编辑密码已更新');
+            $('#pwd-new').value = '';
+            $('#pwd-clear').checked = false;
+        } catch (e) {
+            toast(e.message, 'error');
+        }
+    });
+
+    /* ---------------- 备份导入 ---------------- */
+    $('#import-btn').addEventListener('click', async () => {
+        const fin = $('#import-file');
+        const file = fin.files && fin.files[0];
+        if (!file) { toast('请先选择备份 zip 文件', 'warn'); return; }
+        if (!/\.zip$/i.test(file.name)) { toast('仅支持 .zip 格式的备份文件', 'error'); return; }
+        const mode = $('#imp-overwrite').checked ? 'overwrite' : 'append';
+
+        // 风险确认弹窗（覆盖导入红色强警告，追加导入浅黄提示）
+        const warnHtml = mode === 'overwrite'
+            ? '<div class="warn-box strong">⚠ 覆盖导入将清空当前全部用户数据并按备份包完整恢复，且不可撤销！导入后无法恢复现有档案。</div>'
+            : '<div class="warn-box">追加导入不会删除现有数据，备份内容将并入现有档案，并自动处理同名标签/分组的冲突。</div>';
+        const sizeTxt = file.size >= 1048576 ? (file.size / 1048576).toFixed(2) + ' MB'
+            : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+        const go = await qmodal({
+            title: '导入备份确认',
+            html: warnHtml
+                + '<div class="text-sm text-muted mt-3">文件：<b>' + escapeHtml(file.name) + '</b>（' + sizeTxt + '）</div>'
+                + '<div class="text-sm text-muted mt-2">导入方式：<b>' + (mode === 'overwrite' ? '覆盖导入' : '追加导入') + '</b></div>',
+            buttons: [
+                { text: '取消', value: 0, type: 'ghost' },
+                { text: '开始导入', value: 'go', type: mode === 'overwrite' ? 'danger' : 'primary' },
+            ],
+        });
+        if (go !== 'go') return;
+
+        // 进度弹窗（不可关闭，导入完成后关闭）
+        const mask = openModal({
+            title: '导入进行中',
+            html: '<div class="text-sm text-muted mb-3" id="imp-stage">准备中…</div>'
+                + '<div class="progress-track mb-2"><div class="progress-fill" id="imp-fill" style="width:0%"></div></div>'
+                + '<div class="text-xs text-muted text-center" id="imp-pct">0%</div>',
+            closable: false,
+        });
+
+        let finished = false;     // 防竞态标志：xhr 回调与轮询只收尾一次
+        let xhrMsg = '';          // 保存 xhr 成功后的 msg
+        let progressDone = false; // 轮询是否已观察到「完成」
+
+        function finish(err, msg) {
+            if (finished) return;
+            finished = true;
+            clearInterval(impTimer);
+            closeModal(mask);
+            if (err) toast(err, 'error');
+            else { toast(msg || '导入完成', 'ok'); setTimeout(() => location.reload(), 1600); }
+        }
+
+        // 通过 XMLHttpRequest 上传 multipart 文件（api() 封装仅支持 JSON）
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/backup/import');
+        xhr.onload = () => {
+            let d = null;
+            try { d = JSON.parse(xhr.responseText); } catch (_) { /* 忽略解析失败 */ }
+            if (xhr.status >= 200 && xhr.status < 300 && d && d.ok) {
+                xhrMsg = d.msg || '导入完成';
+                if (progressDone) finish(null, xhrMsg);   // 进度已完成，直接收尾
+            } else {
+                finish((d && d.error) || ('导入失败（HTTP ' + xhr.status + '）'));
+            }
+        };
+        xhr.onerror = () => finish('网络错误，导入失败');
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('mode', mode);
+        xhr.send(fd);
+
+        // 轮询导入进度并刷新进度条
+        const impTimer = setInterval(async () => {
+            if (finished) return;
+            try {
+                const p = await api('/api/import-progress');
+                if (finished) return;
+                const stageEl = $('#imp-stage'), fillEl = $('#imp-fill'), pctEl = $('#imp-pct');
+                if (stageEl) stageEl.textContent = (p.stage || '处理中') + '…';
+                const pct = Math.max(0, Math.min(100, p.pct || 0));
+                if (fillEl) fillEl.style.width = pct + '%';
+                if (pctEl) pctEl.textContent = pct + '%';
+                if (p.pct >= 100 && p.stage && p.stage.indexOf('完成') >= 0) {
+                    progressDone = true;
+                    if (xhrMsg) finish(null, xhrMsg);
+                    else setTimeout(() => finish(null, xhrMsg || '导入完成'), 2000);  // 等待 xhr 返回 msg
+                }
+            } catch (e) {
+                finish(e.message || '进度查询失败');
+            }
+        }, 500);
+    });
+
+    /* ================= 版本历史设置 ================= */
+    $('#snap-limit').value = window.SETTINGS.snapshot_limit || '30';
+    $('#save-snap').addEventListener('click', async () => {
+        const v = parseInt($('#snap-limit').value, 10);
+        if (!v || v < 1 || v > 200) { toast('快照上限需为 1–200 之间的数字', 'warn'); return; }
+        try {
+            await api('/api/system', { method: 'POST', body: { snapshot_limit: v } }, 'save-snap');
+            toast('版本历史设置已保存');
+        } catch (e) { toast(e.message, 'error'); }
+    });
+
+    /* ================= 启动自动备份设置 ================= */
+    $('#ab-on').checked = window.SETTINGS.autobackup_on === '1';
+    $('#ab-dir').value = window.SETTINGS.autobackup_dir || '';
+    $('#ab-keep').value = window.SETTINGS.backup_keep || '10';
+    function refreshEffectiveDir() {
+        const d = ($('#ab-dir').value || '').trim();
+        $('#ab-effective').textContent = '当前生效目录：' + (d || '程序目录下的 backups 文件夹（默认）');
+    }
+    refreshEffectiveDir();
+    $('#ab-dir').addEventListener('input', refreshEffectiveDir);
+
+    $('#save-ab').addEventListener('click', async () => {
+        const keep = parseInt($('#ab-keep').value, 10);
+        if (!keep || keep < 1 || keep > 500) { toast('保留数量需为 1–500 之间的数字', 'warn'); return; }
+        try {
+            await api('/api/system', {
+                method: 'POST',
+                body: {
+                    autobackup_on: $('#ab-on').checked ? '1' : '0',
+                    autobackup_dir: $('#ab-dir').value.trim(),
+                    backup_keep: keep,
+                },
+            }, 'save-ab');
+            toast('自动备份设置已保存' + ($('#ab-on').checked ? '，下次启动程序时生效' : ''));
+        } catch (e) { toast(e.message, 'error'); }
+    });
+
+    $('#run-ab').addEventListener('click', async () => {
+        const keep = parseInt($('#ab-keep').value, 10);
+        if (!keep || keep < 1 || keep > 500) { toast('保留数量需为 1–500 之间的数字', 'warn'); return; }
+        // 先保存当前表单设置，再立即执行
+        try {
+            await api('/api/system', {
+                method: 'POST',
+                body: {
+                    autobackup_on: $('#ab-on').checked ? '1' : '0',
+                    autobackup_dir: $('#ab-dir').value.trim(),
+                    backup_keep: keep,
+                },
+            }, 'save-ab');
+            const r = await api('/api/backup/run-now', { method: 'POST' }, 'run-ab');
+            toast(r.msg || '备份完成');
+        } catch (e) { toast(e.message, 'error'); }
+    });
+
+    /* ================= 好感度展示自定义 ================= */
+    // 编辑态数据（与 window.SETTINGS 解耦，保存成功后才回写全局）
+    let affBins = (window.SETTINGS.affect_bins || []).map(x => ({ ...x }));
+    let affGroups = (window.SETTINGS.affect_groups || []).slice();
+    if (!affBins.length) affBins = AFF_DEFAULT_BINS.map(x => ({ ...x }));
+    if (!affGroups.length) affGroups = AFF_DEFAULT_GROUPS.slice();
+
+    /** 渲染区间标签行（标签文字 + min + max + 颜色 + 移除） */
+    function renderAffBins() {
+        const box = $('#aff-bins-box');
+        box.innerHTML = affBins.map((b, i) => `
+            <div class="aff-bin-row" data-i="${i}">
+                <input class="inp aff-bin-label" value="${escapeHtml(b.label || '')}" placeholder="标签文字">
+                <input class="inp aff-bin-min" type="number" min="-100" max="100" value="${b.min}" placeholder="起">
+                <span class="text-muted">–</span>
+                <input class="inp aff-bin-max" type="number" min="-100" max="100" value="${b.max}" placeholder="止">
+                <input class="aff-bin-color" type="color" value="${b.color || '#8b7355'}">
+                <button class="btn btn-outline btn-xs aff-bin-del" title="移除该区间" ${affBins.length <= 1 ? 'disabled' : ''}>✕</button>
+            </div>`).join('') || '<div class="text-xs text-muted">暂无区间配置</div>';
+        // 行内输入变更 → 实时同步到编辑态
+        $$('.aff-bin-row', box).forEach(row => {
+            const i = +row.dataset.i;
+            const sync = () => {
+                affBins[i].label = $('.aff-bin-label', row).value.trim();
+                affBins[i].min = +$('.aff-bin-min', row).value;
+                affBins[i].max = +$('.aff-bin-max', row).value;
+                affBins[i].color = $('.aff-bin-color', row).value;
+            };
+            ['aff-bin-label', 'aff-bin-min', 'aff-bin-max', 'aff-bin-color'].forEach(cls => {
+                $(('.' + cls), row).addEventListener('input', sync);
+            });
+            $('.aff-bin-del', row).addEventListener('click', () => {
+                if (affBins.length <= 1) { toast('至少保留一个区间', 'warn'); return; }
+                affBins.splice(i, 1);
+                renderAffBins();
+            });
+        });
+    }
+
+    /** 渲染分组名称 chips（点击 ✕ 移除） */
+    function renderAffGroups() {
+        const box = $('#aff-groups-box');
+        box.innerHTML = affGroups.map((g, i) => `
+            <span class="aff-chip">${escapeHtml(g)}
+                <button class="aff-chip-x" title="移除该分组" ${affGroups.length <= 1 ? 'disabled' : ''}>✕</button>
+            </span>`).join('');
+        $$('.aff-chip-x', box).forEach((btn, i) => {
+            btn.addEventListener('click', () => {
+                if (affGroups.length <= 1) { toast('至少保留一个分组', 'warn'); return; }
+                affGroups.splice(i, 1);
+                renderAffGroups();
+            });
+        });
+    }
+
+    renderAffBins();
+    renderAffGroups();
+
+    // 添加区间（默认接在末尾：最大值 +1，压 100 封顶）
+    $('#aff-bin-add').addEventListener('click', () => {
+        if (!window.EDIT_MODE) { toast('当前为浏览模式，仅可查看', 'warn'); return; }
+        const last = affBins[affBins.length - 1] || { max: 50 };
+        const start = Math.min(100, (parseInt(last.max, 10) || 50) + 1);
+        affBins.push({ label: '自定义', min: start, max: 100, color: '#8b7355' });
+        renderAffBins();
+    });
+
+    // 输入框回车添加分组
+    $('#aff-group-new').addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (!window.EDIT_MODE) { toast('当前为浏览模式，仅可查看', 'warn'); return; }
+        const v = e.target.value.trim();
+        if (!v) { toast('请输入分组名称', 'warn'); return; }
+        if (affGroups.includes(v)) { toast('该分组已存在', 'warn'); return; }
+        affGroups.push(v);
+        e.target.value = '';
+        renderAffGroups();
+    });
+
+    // 恢复默认（先确认，避免误击丢失自定义）
+    $('#reset-aff').addEventListener('click', async () => {
+        const go = await qmodal({
+            title: '恢复默认好感度设置？',
+            html: '<p class="text-sm">将区间标签与人际关系分组名称恢复为系统默认值，当前自定义内容将丢失。</p>',
+            buttons: [
+                { text: '取消', value: 0, type: 'ghost' },
+                { text: '恢复默认', value: 1, type: 'danger' },
+            ],
+        });
+        if (go !== 1) return;
+        affBins = AFF_DEFAULT_BINS.map(x => ({ ...x }));
+        affGroups = AFF_DEFAULT_GROUPS.slice();
+        renderAffBins();
+        renderAffGroups();
+        toast('已恢复默认（尚未保存，点击「保存好感度设置」生效）', 'info');
+    });
+
+    // 保存：前端校验区间合法后提交 /api/system，成功回写全局 SETTINGS 即时生效
+    $('#save-aff').addEventListener('click', async () => {
+        if (!window.EDIT_MODE) { toast('当前为浏览模式，仅可查看', 'warn'); return; }
+        // 先按 DOM 顺序同步行数据（颜色之外的输入都已实时同步，此处兜底补齐）
+        $$('#aff-bins-box .aff-bin-row').forEach(row => {
+            const i = +row.dataset.i;
+            affBins[i].label = $('.aff-bin-label', row).value.trim();
+            affBins[i].min = +$('.aff-bin-min', row).value;
+            affBins[i].max = +$('.aff-bin-max', row).value;
+            affBins[i].color = $('.aff-bin-color', row).value;
+        });
+        if (!affBins.length || !affGroups.length) { toast('区间与分组均不可为空', 'warn'); return; }
+        for (const b of affBins) {
+            const mn = parseInt(b.min, 10), mx = parseInt(b.max, 10);
+            if (!Number.isFinite(mn) || !Number.isFinite(mx)) { toast('区间起止值必须为数字', 'warn'); return; }
+            if (mn < -100 || mx > 100 || mn > mx) { toast('区间范围需满足 -100 ≤ 起 ≤ 止 ≤ 100', 'warn'); return; }
+        }
+        try {
+            await api('/api/system', {
+                method: 'POST',
+                body: { affect_bins: affBins, affect_groups: affGroups },
+            }, 'save-aff');
+            // 回写全局配置，全站 helper（affBins/affGroupNames）即时生效
+            window.SETTINGS.affect_bins = affBins.map(x => ({ ...x }));
+            window.SETTINGS.affect_groups = affGroups.slice();
+            toast('好感度展示设置已保存，全站即时生效');
+        } catch (e) { toast(e.message, 'error'); }
+    });
+
+    /* ================= 数据完整性校验 / 修复 ================= */
+    function renderLastReport(rep) {
+        const el = $('#integ-last');
+        if (!rep) {
+            el.innerHTML = '<span class="text-xs text-muted">尚未执行过校验（程序下次启动时会自动体检一次）。</span>';
+            return;
+        }
+        const n = rep.total_issues || 0;
+        const color = n ? '#b06a2c' : '#3d8b5e';
+        el.innerHTML = '<div>上次校验时间：<b>' + escapeHtml(rep.checked_at || '—') + '</b>'
+            + (rep.repaired ? '（已执行一键修复）' : '（仅校验）') + '</div>'
+            + '<div style="color:' + color + ';font-weight:700;">'
+            + (n ? ('发现 ' + n + ' 项待处理问题' + (rep.repaired ? '，已修复 ' + (rep.total_fixed || 0) + ' 项' : ''))
+                 : '未发现数据问题，档案状态良好 ✔')
+            + '</div>';
+    }
+
+    function reportHtml(rep) {
+        const rows = Object.keys(rep.labels || {}).map(k => {
+            const n = (rep.issues && rep.issues[k]) || 0;
+            const f = (rep.fixed && rep.fixed[k]) || 0;
+            return '<tr><td>' + escapeHtml(rep.labels[k]) + '</td>'
+                + '<td style="text-align:right;">' + n + '</td>'
+                + '<td style="text-align:right;">' + (rep.repaired ? f : '—') + '</td></tr>';
+        }).join('');
+        return '<div class="text-sm mb-2">校验时间：<b>' + escapeHtml(rep.checked_at || '') + '</b></div>'
+            + '<table class="integ-table">'
+            + '<thead><tr><th>检查项</th><th style="text-align:right;">发现</th><th style="text-align:right;">已修复</th></tr></thead>'
+            + '<tbody>' + rows + '</tbody></table>'
+            + '<div class="mt-3" style="font-weight:700;color:' + (rep.total_issues ? '#b06a2c' : '#3d8b5e') + '">'
+            + '共发现 ' + rep.total_issues + ' 项问题'
+            + (rep.repaired ? '，已修复 ' + rep.total_fixed + ' 项' : '') + '</div>'
+            + '<div class="text-xs text-muted mt-2">修复仅清理数据库中的无效引用，不会删除磁盘图片文件。</div>';
+    }
+
+    function showReport(rep, title) {
+        qmodal({
+            title,
+            html: reportHtml(rep),
+            wide: true,
+            buttons: [{ text: '关闭', value: 1 }],
+        });
+    }
+
+    (async () => {
+        try { renderLastReport(await api('/api/integrity/last')); } catch (_) { /* 无报告时忽略 */ }
+    })();
+
+    $('#integ-check').addEventListener('click', async () => {
+        const mask = openModal({ title: '正在校验数据完整性…', html: '<div class="loading-tip">正在核对图片文件与数据库引用，请稍候…</div>', closable: false });
+        try {
+            const rep = await api('/api/integrity');
+            closeModal(mask);
+            renderLastReport(rep);
+            showReport(rep, '数据校验报告');
+        } catch (e) { closeModal(mask); toast(e.message, 'error'); }
+    });
+
+    $('#integ-repair').addEventListener('click', async () => {
+        const go = await qmodal({
+            title: '校验并一键修复？',
+            html: '<p class="text-sm">系统将检查并<b>清理数据库中的失效引用与孤立记录</b>：'
+                + '丢失图片的引用、指向不存在角色的关系、失效的标签 / 分组关联、孤立图集与属性行等。</p>'
+                + '<div class="warn-line gold mt-2">修复不会删除磁盘上的任何图片文件，也不会修改正常数据。</div>',
+            buttons: [
+                { text: '取消', value: 0, type: 'ghost' },
+                { text: '开始校验并修复', value: 1, type: 'primary' },
+            ],
+        });
+        if (go !== 1) return;
+        const mask = openModal({ title: '正在校验并修复…', html: '<div class="loading-tip">正在核对并清理无效数据，请稍候…</div>', closable: false });
+        try {
+            const rep = await api('/api/integrity/repair', { method: 'POST' }, 'integ-repair');
+            closeModal(mask);
+            renderLastReport(rep);
+            showReport(rep, '校验修复报告');
+        } catch (e) { closeModal(mask); toast(e.message, 'error'); }
+    });
+
+    /* ================= 清理未引用章节图片 ================= */
+    let orphItems = [];
+    let orphProtected = 0;
+    function renderOrph(list) {
+        const box = $('#orph-last');
+        $('#orph-purge').classList.toggle('hidden', !list.length);
+        if (!list.length) {
+            box.innerHTML = '<span class="text-xs text-muted">未发现可清理的孤儿插图（保护期内未引用文件 ' + orphProtected + ' 个已自动跳过）。</span>';
+            return;
+        }
+        box.innerHTML = '<div class="text-sm mb-2">发现 <b>' + list.length + '</b> 个可清理文件'
+            + '（另有 ' + orphProtected + ' 个保护期内文件已跳过），默认全选：</div>'
+            + list.map((c, i) =>
+                '<label class="flex items-center gap-2 mt-1" style="font-size:13px;cursor:pointer;">'
+                + '<input type="checkbox" class="orph-chk" data-i="' + i + '" checked>'
+                + '<span style="overflow-wrap:anywhere;">' + escapeHtml(c.path) + '</span>'
+                + '<span class="text-xs text-muted">（' + (c.size / 1024).toFixed(1) + ' KB · ' + escapeHtml(c.mtime) + '）</span>'
+                + '</label>').join('');
+    }
+    $('#orph-scan').addEventListener('click', async () => {
+        const box = $('#orph-last');
+        box.innerHTML = '<span class="text-xs text-muted">扫描中…</span>';
+        try {
+            const r = await api('/api/maintenance/chapter-images');
+            orphItems = r.candidates || [];
+            orphProtected = r.protected || 0;
+            renderOrph(orphItems);
+        } catch (e) { box.innerHTML = ''; toast(e.message, 'error'); }
+    });
+    $('#orph-purge').addEventListener('click', async () => {
+        if (!window.EDIT_MODE) { toast('当前为浏览模式，仅可查看', 'warn'); return; }
+        const sel = $$('.orph-chk').filter(c => c.checked).map(c => orphItems[+c.dataset.i].path);
+        if (!sel.length) { toast('未勾选任何文件', 'warn'); return; }
+        const go = await qmodal({
+            title: '删除孤儿插图确认',
+            html: '<div class="warn-box">🗑 将永久删除 <b>' + sel.length + '</b> 个未引用插图文件，删除后不可恢复。</div>'
+                + '<p class="text-sm text-muted mt-2">服务端删除时会再次执行全库引用比对，仍有引用的文件会被自动跳过。</p>',
+            buttons: [
+                { text: '取消', value: 0, type: 'ghost' },
+                { text: '确认删除', value: 1, type: 'danger' },
+            ],
+        });
+        if (go !== 1) return;
+        try {
+            const r = await api('/api/maintenance/chapter-images/purge',
+                { method: 'POST', body: { paths: sel } }, 'orph-purge');
+            toast(r.msg || ('已删除 ' + r.deleted.length + ' 个文件'), 'ok');
+            if (r.skipped && r.skipped.length) toast(r.skipped.length + ' 个文件被跳过（引用状态变化或保护期内）', 'warn');
+            $('#orph-scan').click();
+        } catch (e) { toast(e.message, 'error'); }
+    });
+
+    /* ================= 清空数据重新开始 ================= */
+    $('#reset-data').addEventListener('click', async () => {
+        if (!window.EDIT_MODE) { toast('当前为浏览模式，仅可查看', 'warn'); return; }
+        // 风险确认弹窗：清晰告知删除范围与不可恢复性
+        const go = await qmodal({
+            title: '清空数据重新开始？',
+            html: '<div class="warn-box strong">⚠ 此操作将<b>永久删除</b>以下全部用户创作内容，删除后<b>不可恢复</b>：</div>'
+                + '<ul class="text-sm mt-2" style="padding-left:20px;line-height:1.9;">'
+                + '<li>全部角色档案（简介、故事分支、立绘与图集、结构化属性、标签与分组归属）</li>'
+                + '<li>全部世界观资料条目及配图</li>'
+                + '<li>全部故事合集与章节</li>'
+                + '<li>全部标签、故事分组及其封面，人物关系网络与人际关系好感度</li>'
+                + '<li>回收站全部内容、版本快照、编辑草稿、最近浏览记录与操作日志</li>'
+                + '</ul>'
+                + '<div class="text-sm text-muted mt-2">清空后档案库恢复<b>初始空白状态</b>，新手引导会重新出现；'
+                + '<b>系统本身设置会保留</b>（系统名称、编辑密码、自动备份、好感度展示自定义等）。</div>'
+                + '<div class="warn-line mt-2">操作前强烈建议先「一键备份导出」以便需要时恢复。</div>',
+            buttons: [
+                { text: '取消', value: 0, type: 'ghost' },
+                { text: '我已了解，清空全部数据', value: 1, type: 'danger' },
+            ],
+        });
+        if (go !== 1) return;
+        try {
+            const r = await api('/api/clear-data', { method: 'POST' }, 'reset-data');
+            // 重置新手引导标记，刷新首页后重新弹出引导
+            try { localStorage.removeItem('oc_onboard_done'); } catch (_) { /* 忽略 */ }
+            toast(r.msg || '数据已清空，正在返回首页…', 'ok');
+            setTimeout(() => { location.href = '/'; }, 1200);
+        } catch (e) { toast(e.message, 'error'); }
+    });
+
+    /* ================= 页内锚点目录（自动收集各设置区块标题 + 滚动高亮） ================= */
+    (function buildSetToc() {
+        const main = $('.set-main');
+        const listEl = $('#set-toc-list');
+        if (!main || !listEl) return;
+        // 收集主内容区全部设置卡片：未命名 id 的区块自动编号兜底；标题取 sec-title 首个文本节点（排除"?"帮助链接）
+        const papers = $$('.paper', main);
+        const items = papers.map((p, i) => {
+            if (!p.id) p.id = 'set-sec-' + (i + 1);
+            const t = p.querySelector('.sec-title');
+            const text = t && t.childNodes.length ? t.childNodes[0].textContent.trim() : ('区块 ' + (i + 1));
+            return { id: p.id, text: text || ('区块 ' + (i + 1)) };
+        }).filter(x => x.text);
+        if (!items.length) return;
+        listEl.innerHTML = items.map(x =>
+            '<a href="#' + x.id + '" data-set-toc="' + x.id + '">' + escapeHtml(x.text) + '</a>').join('');
+        // 平滑滚动（带顶栏避让，scroll-margin-top 由样式保证）
+        $$('#set-toc-list a', listEl).forEach(a => {
+            a.addEventListener('click', (e) => {
+                e.preventDefault();
+                const target = document.getElementById(a.dataset.setToc);
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                history.replaceState(null, '', '#' + a.dataset.setToc);
+            });
+        });
+        // 滚动监听高亮当前区块（取「最后一个已滚过顶栏基准线」的区块；页面底部时强制末项）
+        const links = new Map(items.map(x => [x.id, listEl.querySelector('[data-set-toc="' + x.id + '"]')]));
+        const BASE = 100;   // 顶栏高度余量
+        function spy() {
+            let cur = items[0].id;
+            for (const p of papers) {
+                if (p.getBoundingClientRect().top <= BASE + 40) cur = p.id;
+            }
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+                cur = items[items.length - 1].id;   // 滚到底：高亮最后一项（清空数据区块）
+            }
+            links.forEach((a, id) => { if (a) a.classList.toggle('active', id === cur); });
+        }
+        window.addEventListener('scroll', spy, { passive: true });
+        spy();
+    })();
+})();
+</script>
+{% endblock %}

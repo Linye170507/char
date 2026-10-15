@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{# ============================================================
+   relations.html —— 人物关系页面
+   · 顶部：ECharts 关系网络图（静态网格布局，节点=角色，连线=关系，含档案好感派生与存量手工关系）
+   · 底部：关系列表（派生项就地增删改；存量手工项只读展示）
+   依赖：/static/js/common.js（全局能力）+ relations.js（本页逻辑）
+   ============================================================ #}
+
+{% block content %}
+<div class="page-wrap">
+
+    {# 页内锚点条：快速跳到网络图 / 关系列表（纯视图跳转） #}
+    <div class="rel-anchor-bar">
+        <a class="btn btn-outline btn-sm" href="#rel-sec-chart" title="跳到人物关系网络图">🕸 网络图</a>
+        <a class="btn btn-outline btn-sm" href="#rel-sec-list" title="跳到下方关系列表">🔗 关系列表</a>
+    </div>
+
+    {# ---------- ① 关系网络图 ---------- #}
+    <div class="sec-title" id="rel-sec-chart">人物关系网络
+        <a class="help-q" href="/help#h-relations" title="查看人物关系网络图帮助说明｜节点=角色，连线=关系，拖拽平移；想看谁最密，用下方列表按好感排序">?</a>
+    </div>
+
+    {# 模式切换单选 + 快捷工具条（浏览/编辑模式均可用，仅视图筛选，不改动数据库数据） #}
+    <div class="rel-mode-bar">
+        <div class="rel-mode-group" role="radiogroup" aria-label="网络图模式选择">
+            <label class="rel-radio on" data-rel-mode="all"><input type="radio" name="rel-mode" value="all" checked>全部角色网络图</label>
+            <label class="rel-radio" data-rel-mode="sel"><input type="radio" name="rel-mode" value="sel">自定义选集网络图</label>
+        </div>
+        <div class="rel-tools">
+            <button id="rel-btn-sel" class="btn btn-outline btn-sm hidden" title="增删选集角色并刷新自定义图谱">👥 重选选集角色</button>
+            <button id="rel-btn-grp" class="btn btn-outline btn-sm" title="按故事分组快速查看本世界人物关系">📚 分组图谱</button>
+            <span class="rt-sep rel-sep" aria-hidden="true"></span>
+            <button id="rel-btn-path" class="btn btn-outline btn-sm" title="查询任意两个角色之间的最短关系链（深度可调，支持不限跳数；只要存在可达路径即可找到），并可在图中高亮">🔗 链路</button>
+            <button id="rel-btn-focus" class="btn btn-outline btn-sm" title="选择一个角色，图谱仅保留与 TA 相连的关系连线（配合「📥 导出 PNG」可导出聚焦视图）">🎯 只看 TA 的关系</button>
+            <button id="rel-btn-state" class="btn btn-outline btn-sm" title="指定图谱内各角色使用哪套「角色状态」的人际关系数据参与渲染（不同时间线/平行世界变体独立展示）">🎭 角色状态</button>
+            <span class="rt-sep rel-sep" aria-hidden="true"></span>
+            <button id="rel-btn-export" class="btn btn-outline btn-sm" title="将当前图谱按可见布局与缩放比例导出为 PNG 图片">📥 导出 PNG</button>
+            <button id="rel-btn-reset" class="btn btn-outline btn-sm" title="清空当前图谱已保存的排布，重新自动布局">↺ 重置排布</button>
+            <button id="rel-btn-clearhl" class="btn btn-outline btn-sm hidden" title="清除链路高亮，恢复原图">清除高亮</button>
+            <span class="rt-sep rel-sep" aria-hidden="true"></span>
+            {# 缩放控件：仅改变视图展示比例（10%-150%），不影响已保存的节点布局；导出 PNG 分辨率随缩放倍率同步调整 #}
+            <span class="rel-zoom-box" title="缩放仅改变视图展示比例（10%-150%），不会打乱已保存的节点布局；导出 PNG 分辨率随缩放倍率同步调整">
+                <button type="button" class="btn btn-outline btn-sm" data-zoom-minus="main" title="缩小">−</button>
+                <input type="range" id="rel-zoom-range" min="10" max="150" step="1" value="100" data-zoom-range="main" aria-label="缩放滑块">
+                <input type="number" id="rel-zoom-num" class="inp inp-sm" min="10" max="150" step="5" value="100" data-zoom-num="main" aria-label="缩放百分比输入">
+                <span class="text-sm text-muted">%</span>
+                <button type="button" class="btn btn-outline btn-sm" data-zoom-plus="main" title="放大">＋</button>
+            </span>
+        </div>
+    </div>
+    <div id="rel-mode-hint" class="rel-hint hidden"></div>
+
+    {# 图表容器：有角色时显示；加载中/空状态时用 hidden 隐藏以保证尺寸正常 #}
+    <div id="rel-chart" class="mt-3 hidden"></div>
+    <div id="rel-loading" class="loading-tip hidden">关系网络加载中…</div>
+    <div id="rel-chart-empty" class="empty-tip mt-3 hidden">
+        <div class="empty-icon">🕸️</div>
+        <div class="empty-main">还没有角色，先去添加角色档案吧</div>
+        <div class="empty-sub">添加角色后即可在此构建人物关系网络</div>
+        <a class="btn btn-sm" href="/">前往首页添加角色</a>
+    </div>
+
+    {# ---------- ② 关系列表 ---------- #}
+    {# 说明：关系由角色档案的好感自动派生，在下方列表中就地增删改；原「关系维护」手工建关系表单已下线 #}
+    <div class="sec-title" id="rel-sec-list">关系列表
+        <a class="help-q" href="/help#h-relations" title="查看关系列表帮助说明｜关系由角色档案的好感自动派生；浏览模式只读展示，编辑模式可就地增删改">?</a>
+        <span style="float:right" class="flex items-center gap-2 flex-wrap rel-list-tools">
+            <span id="rel-list-group" class="rel-list-seg" role="group" aria-label="关系列表分组方式" title="关系列表分组方式：不分组平铺 / 按关系类型（恋人、家人…）折叠分组 / 按角色配对 A-Z 分组。纯视图行为，不会改动任何数据">
+                <button type="button" class="rel-seg-btn on" data-group="none">不分组</button>
+                <button type="button" class="rel-seg-btn" data-group="type">按关系</button>
+                <button type="button" class="rel-seg-btn" data-group="pair">按角色 A-Z</button>
+            </span>
+            <select id="rel-list-sort" class="inp inp-sm" title="按好感分值排序下方档案好感条目（手工存量关系始终在前；排序生效时显示名次序号）。纯视图行为，不会改动任何数据">
+                <option value="default">默认排序</option>
+                <option value="desc">好感 高→低</option>
+                <option value="asc">好感 低→高</option>
+            </select>
+            <span id="rel-list-filter-tip" class="rel-filter-tip text-xs hidden"></span>
+            <button id="rel-list-filter" class="btn btn-outline btn-sm" title="按角色与标签 / 故事分组 / 世界观 / 故事合集筛选下方列表，查看这些角色的全部好感信息（TA 对别人 / 别人对 TA）">🔎 筛选</button>
+            <button id="rel-aff-add" class="btn btn-outline btn-sm" data-edit-only title="直接为两个角色建立一条档案好感记录（好感度/分组/备注），创建后立即出现在网络图与下方关系列表，并同步到角色档案编辑界面">＋ 添加好感记录</button>
+        </span>
+    </div>
+    <div id="rel-list" class="flex flex-col gap-2"></div>
+    <div id="rel-list-empty" class="empty-tip hidden">
+        <div class="empty-icon">🔗</div>
+        <div class="empty-main">暂无人物关系</div>
+        <div class="empty-sub">编辑模式下点「＋ 添加好感记录」建立第一条关系</div>
+    </div>
+
+    {# 返回顶部浮动按钮：滚动超过 300px 出现（位于右下角 ？帮助按钮上方，不遮挡） #}
+    <button id="rel-backtop" class="rel-backtop" title="返回页面顶部" aria-label="返回页面顶部">⬆</button>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{# 先加载 ECharts 图表库（CDN），再加载本页脚本 #}
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/relations.js?v=202610132"></script>
+{% endblock %}

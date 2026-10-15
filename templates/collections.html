@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{# ================= 合集故事（多角色合集-章节体系）列表页 ================= #}
+{% block content %}
+<div class="page-wrap">
+
+    <!-- 标题区：左侧标题+副标题，右侧新建按钮（编辑模式才显示） -->
+    <div class="sec-title">
+        <span>合集故事</span>
+        <a class="help-q" href="/help#h-collections" title="查看合集故事帮助说明｜多角色联动的小说 / 短篇段子 / 剧情文稿（每个合集最多 100 章）。点击合集卡片的标题或封面即可进入该合集的阅读或编辑主页。">?</a>
+        <button id="col-new" class="btn btn-sm inline-flex-item" data-edit-only style="margin-left:auto">＋ 新建故事合集</button>
+    </div>
+    <!-- 顶部筛选工具栏：关键词搜索（名称/简介/登场角色）+ 排序 + 条数（由 collections.js 绑定） -->
+    <div class="flex items-center gap-2" style="margin-bottom:14px;flex-wrap:wrap">
+        <input id="col-search" class="inp" placeholder="搜索名称 / 简介 / 登场角色…" style="max-width:340px">
+        <select id="col-sort" class="inp inp-sm" style="width:auto" title="合集排序方式（默认为手动拖拽序）">
+            <option value="">↕ 默认排序</option>
+            <option value="name">按名称</option>
+            <option value="updated">按最近更新</option>
+            <option value="chapters">按章节数</option>
+        </select>
+        <span id="col-count" class="text-sm text-muted" style="white-space:nowrap"></span>
+        <button id="col-batch-btn" class="btn btn-outline btn-sm" data-edit-only
+                title="进入批量操作模式：点选合集后可批量移入回收站">☑ 批量操作</button>
+    </div>
+
+    <!-- 批量操作条（进入批量模式后显示） -->
+    <div id="col-batch-bar" class="batch-bar">
+        <span class="b-count">已选 0 个</span>
+        <button type="button" id="cb-selall" class="btn btn-outline btn-xs">全选</button>
+        <button type="button" id="cb-invert" class="btn btn-outline btn-xs">反选</button>
+        <button type="button" id="cb-clear" class="btn btn-outline btn-xs">清除</button>
+        <button type="button" id="cb-del" class="btn btn-danger btn-xs">🗑 批量删除</button>
+        <span style="flex:1"></span>
+        <button type="button" id="cb-exit" class="btn btn-outline btn-xs" title="退出批量操作模式">✕ 退出批量</button>
+    </div>
+    <!-- 合集卡片容器（由 collections.js 渲染 .col-card） -->
+    <div id="col-list"></div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/html2canvas.min.js"></script>
+<script src="/static/js/collections.js?v=202610145"></script>
+{% endblock %}

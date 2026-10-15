@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+
+{# ============================================================
+   affections.html —— 好感统计页面
+   · ① 好感度排行榜：最受欢迎角色 / 最高好感对 / 最冷关系
+   · ② 好感度热力矩阵：行=发起角色 列=目标角色，冷→暖渐变，可导出 PNG
+   数据源：GET /api/affections（单向好感度，独立于人物关系网络图）
+   依赖：/static/js/common.js（全局能力）+ affections.js（本页逻辑）
+   ============================================================ #}
+
+{% block content %}
+<div class="page-wrap">
+
+    {# ---------- 全局概览卡片：先给数字结论再看明细（置于页面最上方，随对比范围联动刷新；随数据加载显示） ---------- #}
+    <div id="af-overview" class="af-overview hidden">
+        <div class="af-ov-card af-ov-gold">
+            <div class="af-ov-label">参与统计角色</div>
+            <div class="af-ov-num" id="af-ov-chars">--</div>
+            <div class="af-ov-cap" id="af-ov-chars-cap">当前统计全部角色</div>
+        </div>
+        <div class="af-ov-card af-ov-green">
+            <div class="af-ov-label">关系总数</div>
+            <div class="af-ov-num" id="af-ov-rels">--</div>
+            <div class="af-ov-cap">涵盖单向与双向关系</div>
+        </div>
+        <div class="af-ov-card af-ov-gold2">
+            <div class="af-ov-label">平均好感度</div>
+            <div class="af-ov-num" id="af-ov-avg">--</div>
+            <div class="af-ov-cap" id="af-ov-avg-cap">整体偏正向</div>
+        </div>
+        <div class="af-ov-card af-ov-blue">
+            <div class="af-ov-label">最冷关系</div>
+            <div class="af-ov-num" id="af-ov-cold">--</div>
+            <div class="af-ov-cap" id="af-ov-cold-cap">--</div>
+        </div>
+    </div>
+
+    {# ---------- ⓪ 角色筛选：默认全员参与统计，勾选后仅对比所选角色（置于排行榜/交互指引上方，随数据加载显示） ---------- #}
+    <div class="paper af-filter-card mt-3 hidden">
+        <div class="af-rank-head">🎯 对比范围<span class="help-q" title="默认统计全部角色；勾选角色后，排行榜与热力矩阵仅对比所选角色。也可先按故事分组 / 世界观资料 / 合集故事筛出候选角色，再一键选入对比">?</span></div>
+        <div class="af-flt-bar">
+            <select id="af-flt-type" class="inp inp-sm" style="width:auto;" title="选择筛选来源类型（故事分组 / 世界观资料 / 合集故事）">
+                <option value="">按来源筛选角色…</option>
+                <option value="groups">按故事分组</option>
+                <option value="worlds">按世界观资料</option>
+                <option value="collections">按合集故事</option>
+            </select>
+            <select id="af-flt-item" class="inp inp-sm" style="width:auto;max-width:220px;" title="选择具体条目，角色列表将只显示该条目关联的角色" disabled>
+                <option value="">先选来源类型</option>
+            </select>
+            <button id="af-flt-all" class="btn btn-outline btn-xs hidden" title="将筛选出的全部角色一键选入对比范围（替换当前已选）">全选筛选结果</button>
+            <button id="af-flt-off" class="btn btn-outline btn-xs hidden" title="取消来源筛选，恢复显示全部角色">✕ 取消筛选</button>
+        </div>
+        <div id="af-filter-chips" class="af-filter-chips"></div>
+        <div class="af-filter-foot">
+            <span id="af-filter-hint" class="text-xs text-muted"></span>
+            <button id="af-filter-clear" class="btn btn-outline btn-xs" title="清除已选角色，恢复默认的全体统计范围">恢复默认设置</button>
+        </div>
+    </div>
+
+    {# ---------- 加载中 / 空态 ---------- #}
+    <div id="af-stats-loading" class="loading-tip">好感度数据加载中…</div>
+    <div id="af-stats-empty" class="empty-tip hidden">
+        <div class="empty-icon">💞</div>
+        <div class="empty-main">暂无好感度数据</div>
+        <div class="empty-sub">在角色档案编辑页面的人际关系栏目中，为角色添加认识对象与好感度后，这里将生成统计</div>
+        <a class="btn btn-sm" href="/">前往首页</a>
+    </div>
+
+    <div id="af-stats-body" class="hidden">
+        {# ---------- 视图切换：排行/矩阵 · 分组面板 · 流向图（A-O1 / R-N3）；右侧为排行榜导出工具条（与视图按钮同行，间隔一段距离） ---------- #}
+        <div class="rel-mode-bar mt-3" id="af-view-bar">
+            <div class="rel-tools">
+                <button class="btn btn-sm af-view-btn on" data-view="matrix">📊 排行与矩阵</button>
+                <button class="btn btn-outline btn-sm af-view-btn" data-view="groups">🧩 分组面板</button>
+                <button class="btn btn-outline btn-sm af-view-btn" data-view="sankey">🌊 好感流向图</button>
+            </div>
+            <div class="rel-tools af-export-tools">
+                <select id="af-rank-format" class="inp inp-sm" style="width:auto;" title="选择排行榜导出的图片格式；JPG 不含 DPI 元数据，适合屏幕分享，打印建议选 PNG">
+                    <option value="png">PNG 格式（无损）</option>
+                    <option value="jpg">JPG 格式（体积小 · 适用于屏幕分享）</option>
+                </select>
+                <select id="af-rank-scope" class="inp inp-sm" style="width:auto;" title="选择导出范围：全部四榜拼在一张图，或仅导出单个榜单">
+                    <option value="all">全部四榜</option>
+                    <option value="pop">仅：👑 最受欢迎角色</option>
+                    <option value="hot">仅：🔥 最高好感对</option>
+                    <option value="cold">仅：🧊 最冷关系</option>
+                    <option value="unreq">仅：💔 单恋 / 错付</option>
+                </select>
+                <button id="af-btn-export-rank" class="btn btn-outline btn-sm" title="按所选范围将排行榜导出为一张图片">导出排行榜图片</button>
+            </div>
+        </div>
+
+        {# ---------- 视图一：排行榜 + 矩阵（默认） ---------- #}
+        <div id="af-view-matrix">
+        <div class="sec-title">好感度排行榜
+            <a class="help-q" href="/help#h-affections" title="查看好感度功能帮助说明｜基于「单向好感度」统计；点击角色名可跳转档案详情。&#10;四榜口径：👑 最受欢迎角色 = 被录入人数最多且平均分最高；🔥 最高好感对 = 好感度数值最高的人际关系；🧊 最冷关系 = 好感度数值最低的人际关系；💔 单恋 / 错付 = 付出与回应最不对称的关系（差值 ≥20 或单向无回应）">?</a>
+        </div>
+        <div class="af-rank-grid">
+            <div class="paper af-rank-card">
+                <div class="af-rank-head">👑 最受欢迎角色</div>
+                <div id="af-rank-pop" class="af-rank-list"></div>
+            </div>
+            <div class="paper af-rank-card">
+                <div class="af-rank-head">🔥 最高好感对</div>
+                <div id="af-rank-hot" class="af-rank-list"></div>
+            </div>
+            <div class="paper af-rank-card">
+                <div class="af-rank-head">🧊 最冷关系</div>
+                <div id="af-rank-cold" class="af-rank-list"></div>
+            </div>
+            <div class="paper af-rank-card">
+                <div class="af-rank-head">💔 单恋 / 错付</div>
+                <div id="af-rank-unreq" class="af-rank-list"></div>
+            </div>
+        </div>
+        <div class="sec-title mt-4">好感度热力矩阵<span class="help-q" title="行 = 发起角色，列 = 目标角色；空格表示无记录，颜色由冷到暖渐变。点击行列表头或数值格可跳转对应角色档案">?</span></div>
+        <div class="rel-mode-bar">
+            <div class="rel-tools">
+                <select id="af-matrix-sort" class="inp inp-sm" style="width:auto;" title="切换矩阵行/列排序方式；聚类序让关系相近的角色彼此相邻">
+                    <option value="orig">原始序（档案顺序）</option>
+                    <option value="cluster">聚类序（关系相近聚拢）</option>
+                    <option value="name">名称序</option>
+                </select>
+                <button id="af-btn-export" class="btn btn-outline btn-sm" title="将当前矩阵按可见布局导出为 PNG 图片">导出矩阵 PNG</button>
+            </div>
+        </div>
+        <div id="af-matrix" class="af-matrix mt-3"></div>
+        </div>
+
+        {# ---------- 视图二：分组面板（A-O1） ---------- #}
+        <div id="af-view-groups" class="hidden">
+            <div class="sec-title">分组面板<span class="help-q" title="口径：角色以默认状态入组（与首页画廊一致）；组内 = 双端都在组内的好感记录；跨组连边按双端各自计入所属分组。">?</span></div>
+            <div id="af-group-panels"><div class="loading-tip">分组指标加载中…</div></div>
+        </div>
+
+        {# ---------- 视图三：好感流向图（R-N3 Sankey） ---------- #}
+        <div id="af-view-sankey" class="hidden">
+            <div class="sec-title">好感流向图<span class="help-q" title="流向 = 好感记录方向（谁对谁，如 A → B 表示 A 对 B 的好感）。默认仅展示数值最高的前 20 条边，避免毛线球；悬浮可查看备注；点击图中角色名称（如 A），视图会切换为只看与 A 相关的流向——A 发出的（A → 别人）与收到的（别人 → A），点「↩ 返回全量」恢复全部。">?</span></div>
+            <div class="rel-mode-bar">
+                <div class="rel-tools">
+                    <span class="text-xs text-muted">边数上限</span>
+                    <input type="range" id="af-sankey-n" min="5" max="500" step="5" value="20" style="width:180px;">
+                    <span class="text-xs text-muted" id="af-sankey-nv">20 条</span>
+                    <button id="af-sankey-reset" class="btn btn-outline btn-xs hidden">↩ 返回全量</button>
+                </div>
+            </div>
+            <div id="af-sankey" class="mt-2" style="width:100%;height:520px;"></div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{# 加载 html2canvas（矩阵与排行榜导出用，CDN）与 ECharts（流向图 Sankey），再加载本页脚本 #}
+<script src="/static/vendor/html2canvas.min.js"></script>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/affections.js?v=202610143"></script>
+{% endblock %}

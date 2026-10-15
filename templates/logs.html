@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-wrap">
+    <div class="sec-title">操作日志
+        <a class="help-q" href="/help#h-logs" title="查看操作日志帮助说明｜按时间倒序记录关键操作摘要（新增 / 修改 / 删除 / 导入导出 / 批量操作等），最多保留 2000 条">?</a>
+    </div>
+
+    <div class="paper" style="padding:14px 20px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-sm" id="lg-refresh" title="重新拉取最新日志">⟳ 刷新</button>
+        <span class="text-xs text-muted" id="lg-count"></span>
+        <span style="flex:1;"></span>
+        <button class="btn btn-danger btn-sm" id="lg-clear" data-edit-only title="清空后日志不可恢复">清空全部日志</button>
+    </div>
+
+    <div id="lg-list"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/logs.js"></script>
+{% endblock %}

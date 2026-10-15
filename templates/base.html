@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    {# ============================================================
+       base.html —— 全局基座模板
+       · 顶部导航（档案集名称 / 页面链接 / 剧透开关 / 模式切换）
+       · 浏览器标签标题使用自定义系统名称（system_name，随设置实时同步）
+       · 支持两种渲染模式：子模板 {% block content %} / 错误页直接传 body 变量
+    ============================================================ #}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ system_name }}</title>
+    <!-- Tailwind：静态构建产物（tools/tailwind.config.js 按需生成，替代运行时 Play CDN，
+         无控制台警告、无 FOUC；新增 Tailwind 工具类后需重跑 cd tools && npm run tw） -->
+    <link rel="stylesheet" href="/static/css/style.css?v=202610142">
+    <link rel="stylesheet" href="/static/css/theme.css?v=202610110">
+    <link rel="stylesheet" href="/static/vendor/tailwind.build.css">
+    <!-- 图表库预热：浏览器空闲时静默预取（与 relations/affections/collection_detail 引用的
+         URL 完全一致，命中 HTTP 缓存）——首次进入人物关系 / 好感统计页不再现下 ~1MB 全量包 -->
+    <link rel="prefetch" href="/static/vendor/echarts.min.js">
+    <script>
+        /* 在绘制前应用已保存的主题，避免闪烁（FOUC） */
+        (function () {
+            try {
+                var t = localStorage.getItem('oc_theme') || 'eye';
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+        /* 服务端渲染时已知编辑模式初始值：common.js 解析后同步应用，消除 /api/settings 返回前的状态闪烁 */
+        window.__EDIT_MODE__ = {{ 'true' if edit_mode == '1' else 'false' }};
+        /* 编辑功能包（app.edit.js）URL：由服务端按 min 产物是否存在自动选择（仅首页 app.js 使用） */
+        window.__EDIT_CHUNK_SRC__ = "{{ edit_chunk_js }}";
+    </script>
+</head>
+<body data-page="{{ request.path }}">
+    <!-- ===== 顶部导航栏 ===== -->
+    <header id="topbar">
+        <div class="nav-inner">
+            <!-- 品牌区：文件夹图标 + 自定义档案集名称（实时同步设置） -->
+            <a href="/" class="brand" title="返回首页">
+                <svg class="brand-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+                    <path d="M3 6a2 2 0 0 1 2-2h4l2 2.6h8A2 2 0 0 1 21 8.6V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+                          fill="#e9ddc2" stroke="#7a5c3a" stroke-width="1.4"/>
+                    <path d="M3 10h18" stroke="#7a5c3a" stroke-width="1.2" opacity=".6"/>
+                </svg>
+                <span class="sys-name">{{ system_name }}</span>
+            </a>
+            <!-- 页面导航（当前页高亮由 common.js 根据 pathname 处理） -->
+            <nav class="nav-links">
+                <a href="/">角色档案</a>
+                <a href="/relations">人物关系</a>
+                <a href="/affections">好感统计</a>
+                <a href="/world">世界观资料</a>
+                <a href="/collections">合集故事</a>
+                <a href="/dashboard" title="全站数据总览第一屏">书房</a>
+                <!-- 低频项容器：1100~1320px 中宽屏收拢进「更多 ▾」下拉；
+                     其余宽度下容器与面板均 display:contents，三项内联平铺如常 -->
+                <div class="nav-more" id="nav-more">
+                    <button id="nav-more-btn" class="nav-more-btn" aria-haspopup="true"
+                            aria-expanded="false" title="更多页面">更多 ▾</button>
+                    <div class="nav-more-panel" id="nav-more-panel">
+                        <a href="/recent">最近浏览</a>
+                        <a href="/recycle" title="已软删除的角色、分组、关系、资料可在此恢复或彻底删除">回收站</a>
+                        <a href="/logs" title="查看系统关键操作的时间线记录">操作日志</a>
+                    </div>
+                </div>
+                <a href="/settings">系统设置</a>
+                <!-- 帮助入口：浏览/编辑模式常驻（F1 或 ? 键也可打开） -->
+                <a href="/help" title="使用说明 / 快捷键 / 常见问题">帮助</a>
+            </nav>
+            <!-- 右侧：全局搜索（Ctrl+K）+ 全局剧透开关 + 浏览/编辑模式切换 -->
+            <div class="nav-right">
+                <button id="global-search-btn" class="btn btn-ghost btn-sm" title="全局搜索角色 / 世界观 / 合集 / 章节（Ctrl+K）">🔍 全局搜索</button>
+                <button id="spoiler-toggle" class="btn btn-ghost btn-sm" title="全局剧透开关：显示/隐藏所有剧透内容">剧透：默认遮挡</button>
+                <div class="mode-seg" role="group" aria-label="浏览 / 编辑模式切换"
+                     title="浏览=只读展示；编辑=可新增、编辑、删除档案与资料（切换需确认）">
+                    <button type="button" id="mode-browse" aria-pressed="{{ 'false' if edit_mode == '1' else 'true' }}">浏览</button>
+                    <button type="button" id="mode-edit" aria-pressed="{{ 'true' if edit_mode == '1' else 'false' }}">编辑</button>
+                </div>
+                <button id="theme-btn" class="btn btn-ghost btn-sm" title="切换主题配色：护眼 / 天青 / 落日 / 极简白 / 暗夜 / 水墨 / 赛博 / 樱雾 / 莫兰迪 / 薄荷" aria-haspopup="true" aria-expanded="false">🎨 主题</button>
+                <div id="theme-panel" class="theme-panel" role="menu" aria-label="主题配色" hidden>
+                    <div class="theme-panel-title">主题配色</div>
+                    <div class="theme-swatches">
+                        <button class="swatch" data-theme="eye" title="护眼 · 浅色纸感" aria-pressed="false" style="--sw:linear-gradient(135deg,#5c4f3b,#8a7a4e)"></button>
+                        <button class="swatch" data-theme="celadon" title="天青蓝" aria-pressed="false" style="--sw:linear-gradient(135deg,#2f5d63,#2f6b78)"></button>
+                        <button class="swatch" data-theme="sunset" title="落日橘" aria-pressed="false" style="--sw:linear-gradient(135deg,#8a3d1f,#e07a2f)"></button>
+                        <button class="swatch" data-theme="pure" title="极简白色" aria-pressed="false" style="--sw:linear-gradient(135deg,#ffffff,#f0f0f0);outline:1px solid #d8d8d8"></button>
+                        <button class="swatch" data-theme="midnight" title="暗夜蓝" aria-pressed="false" style="--sw:linear-gradient(135deg,#1b2435,#4f8cff)"></button>
+                        <button class="swatch" data-theme="ink" title="水墨" aria-pressed="false" style="--sw:linear-gradient(135deg,#33312e,#9c3b2e)"></button>
+                        <button class="swatch" data-theme="cyber" title="赛博柔光" aria-pressed="false" style="--sw:linear-gradient(135deg,#14101e,#9b8ad4)"></button>
+                        <button class="swatch" data-theme="sakura" title="樱雾粉" aria-pressed="false" style="--sw:linear-gradient(135deg,#97486a,#e3a7bd)"></button>
+                        <button class="swatch" data-theme="morandi" title="莫兰迪" aria-pressed="false" style="--sw:linear-gradient(135deg,#5e5d56,#9a8f7d)"></button>
+                        <button class="swatch" data-theme="mint" title="薄荷雾霾" aria-pressed="false" style="--sw:linear-gradient(135deg,#436a63,#8fbfb2)"></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    {# 页面顶部横幅区块（首页副标题等），由子模板按需覆写 #}
+    {% block pagehead %}{% endblock %}
+
+    <main id="main">
+        {% if body is defined %}
+            {# 错误处理页：直接渲染传入的 HTML（见 app.py 404 处理） #}
+            {{ body|safe }}
+        {% else %}
+            {% block content %}{% endblock %}
+        {% endif %}
+    </main>
+
+    <footer id="foot">
+        <span>{{ system_name }}</span>
+        <span class="dot-sep">·</span>
+        <span>本地档案馆 · 数据存储于本机 SQLite</span>
+    </footer>
+
+    <!-- 全局提示容器 / 弹窗根节点 -->
+    <div id="toast-root"></div>
+    <div id="modal-root"></div>
+
+    <!-- 全局公共脚本：先生成全局 API/弹窗/富文本渲染能力 -->
+    <script src="/static/js/common.js?v=202610136"></script>
+    {% block scripts %}{% endblock %}
+    <script>
+        /* 主题切换器：写入 html[data-theme] 并持久化到 localStorage（键 oc_theme） */
+        (function () {
+            var btn = document.getElementById('theme-btn');
+            var panel = document.getElementById('theme-panel');
+            if (!btn || !panel) return;
+            var swatches = panel.querySelectorAll('.swatch');
+            function syncActive(t) {
+                swatches.forEach(function (s) {
+                    s.setAttribute('aria-pressed', s.dataset.theme === t ? 'true' : 'false');
+                });
+            }
+            function applyTheme(t) {
+                document.documentElement.setAttribute('data-theme', t);
+                try { localStorage.setItem('oc_theme', t); } catch (e) {}
+                syncActive(t);
+            }
+            syncActive(document.documentElement.getAttribute('data-theme') || 'eye');
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (panel.hasAttribute('hidden')) {
+                    panel.removeAttribute('hidden');
+                    btn.setAttribute('aria-expanded', 'true');
+                } else {
+                    panel.setAttribute('hidden', '');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+            swatches.forEach(function (s) {
+                s.addEventListener('click', function () {
+                    applyTheme(s.dataset.theme);
+                    panel.setAttribute('hidden', '');
+                    btn.setAttribute('aria-expanded', 'false');
+                });
+            });
+            document.addEventListener('click', function (e) {
+                if (!panel.hasAttribute('hidden') && !panel.contains(e.target) && e.target !== btn) {
+                    panel.setAttribute('hidden', '');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !panel.hasAttribute('hidden')) {
+                    panel.setAttribute('hidden', '');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

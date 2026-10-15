@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    {# 合集章节打印 / 长图导出页：不继承 base.html
+       fmt=pdf 打印排版（另存 PDF）/ fmt=img 长图 PNG（档案袋风格纵向排版）
+       ?ch=<chid> 单章 / all=1 全组合并；正文经 common.js#renderRich 还原
+       加粗 / 斜体 / 剧透 / 自定义颜色 / 字号等全部富文本样式；插图 [img] 标记同步渲染
+       千章保护：fmt=pdf 超过 500 章分卷渲染（?vol=N 选卷）；
+                fmt=img 超过 50 章按段渲染多个 .print-sheet，导出脚本逐段截图下载
+       登场角色清单（cast）标注每个角色的出场身份：主角 / 配角 / 路过 #}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ system_name }} · 合集故事 · {{ col.name if col else '合集' }}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% if fmt == 'img' %}
+    <script src="/static/vendor/html2canvas.min.js"></script>
+    {% endif %}
+</head>
+<body class="{{ 'fmt-img' if fmt == 'img' else 'fmt-pdf' }}">
+    {% set is_multi = img_chunks and img_chunks|length > 1 %}
+    <!-- 顶部操作区（打印时自动隐藏） -->
+    <div class="print-actions no-print" style="text-align:center;padding:18px 16px;background:var(--bg-deep);border-bottom:1px solid var(--line);">
+        {% if fmt == 'img' %}
+        <button class="btn btn-gold" id="btn-dl-img" onclick="downloadLongImage(DL_NAME)">{% if is_multi %}⬇ 下载分段长图（共 {{ img_chunks|length }} 张）{% else %}⬇ 下载长图 PNG{% endif %}</button>
+        <span class="text-sm text-muted" style="margin:0 12px;">合集章节合辑长图预览，点击上方按钮保存图片</span>
+        {% else %}
+        <button class="btn btn-gold" onclick="window.print()">🖨 打印 / 另存为 PDF</button>
+        {% endif %}
+        <a class="btn btn-outline" href="/collections" style="margin-left:10px;">← 返回合集故事</a>
+    </div>
+
+    {% if col %}
+    {% set ROLE_NAMES = {'main':'主角','support':'配角','cameo':'路过'} %}
+    {% for chunk in (img_chunks if img_chunks else [chapters]) %}
+    <!-- 合辑主体（长图多段时每段一个 sheet；首段携带合辑抬头） -->
+    <div class="print-sheet paper" {% if is_multi %}data-seg="{{ loop.index }}"{% endif %} style="max-width:820px;margin:20px auto;padding:34px 40px;">
+
+        {% if loop.first %}
+        <!-- 合辑抬头 -->
+        <h1 style="text-align:center;font-size:26px;font-weight:800;color:var(--brown-d);letter-spacing:4px;margin:4px 0;">{{ system_name }}</h1>
+        <div class="text-center text-muted" style="font-size:14px;letter-spacing:2px;">故事合集 · 章节合辑</div>
+        <h2 style="text-align:center;font-size:24px;font-weight:800;color:var(--brown-d);letter-spacing:2px;margin:24px 0 10px;">{{ col.name }}</h2>
+
+        {% if col.intro %}
+        <div class="sec-title">合集简介</div>
+        <div class="print-intro" style="line-height:1.9;">{{ col.intro }}</div>
+        {% endif %}
+
+        <!-- 登场角色清单（标注每位角色及其角色状态在该合集内的出场身份：主角 / 配角 / 路过） -->
+        {% if cast %}
+        <div class="sec-title">登场角色清单</div>
+        <div class="text-xs text-muted" style="margin-top:-6px;">出场身份图例：主角 / 配角 / 路过</div>
+        <div class="text-sm" style="line-height:2;">
+            {% for c in cast %}
+            <div>
+                <b>{{ c.name or '未命名角色' }}</b>
+                {% if c.state_name %}<span class="text-xs text-muted">（{{ c.state_name }}）</span>{% endif %}
+                {% if c.role_tag and ROLE_NAMES[c.role_tag] %}
+                <span class="rtag rtag-{{ c.role_tag }}">{{ ROLE_NAMES[c.role_tag] }}</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- 绑定世界观清单（软关联索引，与合集详情页「绑定世界观」一致） -->
+        {% if worlds %}
+        <div class="sec-title" style="margin-top:18px;">绑定世界观</div>
+        <div class="text-sm" style="line-height:2;">
+            {% for w in worlds %}
+            <div>📖 <b>{{ w.title or '未命名资料' }}</b>{% if w.category %}<span class="text-muted">（{{ w.category }}）</span>{% endif %}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endif %}
+
+        <!-- 章节正文 -->
+        <div class="sec-title">章节正文{% if is_multi %}（第 {{ loop.index }} 段 / 共 {{ img_chunks|length }} 段）{% elif chapters|length == 1 %}（{{ chapters[0].title or '未命名章节' }}）{% else %}（共 {{ chapters|length }} 章{% if vol_info %} · 第 {{ vol_info.v }} 卷 / 共 {{ vol_info.total }} 卷{% endif %}）{% endif %}</div>
+        {% for ch in chunk %}
+        <div class="print-branch" data-branch="{{ loop.index }}">
+            {% if ch.title %}<div class="print-branch-title">{{ ch.title }}</div>{% endif %}
+            <div class="rich-text print-branch-content" data-rich>{{ ch.content or '' }}</div>
+            {% if not (ch.content or '').strip() %}
+            <div class="text-sm text-muted">（本章暂无正文）</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <!-- 页脚 -->
+        <div class="text-xs text-muted text-center mt-3" style="border-top:1px dashed var(--line-d);padding-top:12px;letter-spacing:1px;">
+            {{ system_name }} · 本地打印件{% if is_multi %} · 第 {{ loop.index }} 段 / 共 {{ img_chunks|length }} 段{% endif %} · 生成于 <span class="print-date"></span>
+        </div>
+    </div>
+    {% endfor %}
+
+    {% if vol_info %}
+    <!-- PDF 分卷导航（>500 章强制分卷渲染） -->
+    <div class="no-print" style="text-align:center;margin:16px;font-size:14px;">
+        全章 {{ chapters|length }} 章，共 {{ vol_info.total }} 卷：
+        {% for i in range(1, vol_info.total + 1) %}
+            {% if i == vol_info.v %}<b>第 {{ i }} 卷（当前）</b>{% else %}<a href="/print_collection/{{ col.id }}?all=1&fmt={{ fmt }}&vol={{ i }}">第 {{ i }} 卷</a>{% endif %}{{ '' if loop.last else ' · ' }}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <!-- 合辑主体：合集不存在 -->
+    <div class="print-sheet paper" style="max-width:820px;margin:20px auto;padding:34px 40px;">
+        <div class="empty-tip">
+            <div class="empty-icon">🗂️</div>
+            <div class="empty-main">合集不存在或已被删除</div>
+            <div class="empty-sub">该合集可能已从合集故事中移除</div>
+            <a class="btn btn-sm" href="/collections">返回合集故事</a>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 公共脚本：提供 renderRich / forceLoadImages / downloadLongImage 等能力 -->
+    <script src="/static/js/common.js?v=202610136"></script>
+    <script>
+    const __IS_IMG = {{ "true" if fmt == 'img' else "false" }};
+    const __DL = {{ "true" if request.args.get('dl') == '1' else "false" }};
+    const DL_NAME = window.safeFileName({{ (col.name if col else '合集') | tojson }} || "合集", "合集");
+    // 分段长图逻辑已统一收口进 common.js downloadLongImage（检测 .print-sheet[data-seg]
+    // 数量自动决定单张 / 逐段下载），此处不再有独立分派路径
+
+    (async function () {
+        // 等待公共初始化完成（打印页无需系统设置，但仍等待以防报错）
+        await window.commonReady;
+        // 还原章节富文本标记（textContent 保留原始换行，经 renderRich 转 <br>，
+        // 同时还原自定义颜色 / 字号样式与 [img] 插图）
+        $$('[data-rich]').forEach(el => {
+            el.innerHTML = renderRich(el.textContent);
+        });
+        // 打印件 / 长图强制展开全部剧透内容
+        $$('.spoiler-blur').forEach(s => s.classList.add('revealed'));
+        // 打印 / 截图前强制加载全部懒加载插图（html2canvas 与打印都不触发懒加载）
+        await window.forceLoadImages(document);
+        // 填充生成日期（精确到分钟，与 DOCX 导出粒度一致）
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        $$('.print-date').forEach(el => {
+            el.textContent = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+                + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        });
+        // dl=1：直接执行导出（长图自动下载；PDF 自动唤起打印）
+        if (__DL && {{ "true" if col else "false" }}) {
+            setTimeout(() => {
+                if (__IS_IMG) downloadLongImage(DL_NAME);
+                else window.print();
+            }, 600);
+        }
+    })();
+    </script>
+</body>
+</html>

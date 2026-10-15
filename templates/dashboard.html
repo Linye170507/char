@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{# ============================================================
+   dashboard.html —— 书房总览页（X-1）
+   · 数字卡片区 / 写作成就区 / 本月变更 / 完成度待补 TOP12 / 备忘便签 / 日历备注
+   · 聚合数据 GET /api/dashboard（写作成就与本月变更每 30 秒自动刷新）
+   · 便签与日历备注 GET/POST/PUT/DELETE /api/study/*（浏览 / 编辑模式均可用）
+   ============================================================ #}
+{% block content %}
+<div class="page-wrap">
+    <div class="sec-title">
+        <span>🏠 书房</span>
+        <span class="sec-sub">全站数据总览</span>
+        <button id="today-btn" class="btn btn-gold btn-sm" style="margin-left:auto"
+                title="随机翻牌抽取今日角色（结果同步展示在档案页卡片角标）">★ 今日角色</button>
+    </div>
+
+    <div id="dash-loading" class="loading-tip">书房数据加载中…</div>
+    <div id="dash-body" class="hidden">
+
+        <!-- ① 数字卡片区 -->
+        <div class="dash-cards" id="dash-stats"></div>
+
+        <!-- ② 写作成就区（合集故事正文累计总字数 · 实时刷新） -->
+        <div class="paper dash-card2 dash-achieve">
+            <div class="dash-achieve-main">
+                <div class="dash-achieve-ico">✍️</div>
+                <div>
+                    <div class="af-rank-head" style="border:none;padding:0;margin:0">📈 写作成就<span class="af-rank-sub">合集故事 · 章节正文累计总字数</span></div>
+                    <div class="dash-achieve-num"><span id="dash-writing">—</span><span class="dash-achieve-unit">字</span></div>
+                    <div class="text-xs text-muted" id="dash-writing-sub"></div>
+                </div>
+            </div>
+            <button id="dash-refresh" class="btn btn-outline btn-sm" title="立即重新统计（每 30 秒也会自动刷新）">↻ 刷新统计</button>
+        </div>
+
+        <div class="dash-grid">
+            <!-- ③ 本月变更（自然月统计：新建角色 / 新章节 / 条目改动） -->
+            <div class="paper dash-card2">
+                <div class="af-rank-head">🗓 本月变更<span class="af-rank-sub" id="dash-month-sub"></span></div>
+                <div class="dash-month-stats">
+                    <div class="dash-month-stat"><span class="dash-month-num" id="dash-m-chars">—</span><span class="dash-month-lbl">新建角色</span></div>
+                    <div class="dash-month-stat"><span class="dash-month-num" id="dash-m-chapters">—</span><span class="dash-month-lbl">新章节数</span></div>
+                    <div class="dash-month-stat"><span class="dash-month-num" id="dash-m-entries">—</span><span class="dash-month-lbl">条目改动</span></div>
+                </div>
+                <div class="dash-month-list-head text-xs text-muted">本月最近变更</div>
+                <div id="dash-month-logs"></div>
+            </div>
+            <!-- ④ 完成度待补 TOP12（两列网格紧凑排布） -->
+            <div class="paper dash-card2">
+                <div class="af-rank-head">📊 资料完成度<span class="af-rank-sub">平均 <b id="dash-comp-avg">—</b> 分 · 最待补 <b id="dash-comp-cnt">—</b> 名</span></div>
+                <div id="dash-comp" class="dash-comp-grid"></div>
+            </div>
+            <!-- ⑤ 书房备忘便签（通栏；宽屏三列便签） -->
+            <div class="paper dash-card2 dash-card-wide">
+                <div class="af-rank-head">📝 书房备忘便签<span class="help-q" title="随手记 · 自动保存（≤500 字） · 全局可编辑（不受浏览/编辑模式限制）">?</span></div>
+                <div id="dash-notes" class="dash-notes"></div>
+                <div class="dash-note-add">
+                    <textarea id="dash-note-new" class="inp" rows="2" maxlength="500" placeholder="写一条备忘…（Ctrl+Enter 保存）"></textarea>
+                    <div class="dash-note-add-foot">
+                        <span class="dash-note-colors" id="dash-note-colors">
+                            <button type="button" class="dash-note-color on" data-c="yellow" title="米黄"></button>
+                            <button type="button" class="dash-note-color" data-c="pink" title="藕粉"></button>
+                            <button type="button" class="dash-note-color" data-c="blue" title="黛蓝"></button>
+                            <button type="button" class="dash-note-color" data-c="green" title="豆绿"></button>
+                        </span>
+                        <button id="dash-note-add-btn" class="btn btn-gold btn-xs">＋ 添加便签</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ⑦ 日历备注 -->
+        <div class="paper dash-card2 dash-cal">
+            <div class="dash-cal-head">
+                <div class="af-rank-head" style="border:none;padding:0;margin:0">📅 日历备注<span class="help-q" title="点击日期添加 / 查看备注 · 到期当日在此提醒">?</span></div>
+                <div class="dash-cal-nav">
+                    <button id="dash-cal-prev" class="btn btn-outline btn-xs" title="上个月">‹</button>
+                    <span id="dash-cal-title" class="dash-cal-title"></span>
+                    <button id="dash-cal-next" class="btn btn-outline btn-xs" title="下个月">›</button>
+                    <button id="dash-cal-today" class="btn btn-outline btn-xs" title="回到本月">今天</button>
+                </div>
+            </div>
+            <div id="dash-cal-tip" class="dash-cal-tip hidden"></div>
+            <div class="dash-cal-week">
+                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="we">六</span><span class="we">日</span>
+            </div>
+            <div id="dash-cal-grid" class="dash-cal-grid"></div>
+        </div>
+
+        <!-- ⑧ 关系探索（v3.3：五路数据挖掘「应有关系但未直连」的角色对，只读推荐） -->
+        <div class="paper dash-card2 dash-explore">
+            <div class="dash-cal-head">
+                <div class="af-rank-head" style="border:none;padding:0;margin:0">🔍 关系探索<span class="help-q" title="理论上应该有关系、但尚未直连的角色对 · 点击姓名查看档案">?</span></div>
+                <button id="dexp-refresh" class="btn btn-outline btn-xs" title="绕过缓存重新计算">↻</button>
+            </div>
+            <div id="dexp-list" class="dexp-list"><div class="text-sm text-muted">计算中…</div></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/today.js?v=202610099"></script>
+<script src="/static/js/dashboard.js?v=202610138"></script>
+{% endblock %}

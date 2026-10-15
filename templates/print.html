@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    {# 独立打印/长图导出页：不继承 base.html，供 window.open('/print/<id>?modules=…&fmt=…') 打开
+       fmt=pdf 打印排版（另存 PDF）/ fmt=img 长图 PNG（档案袋风格自上而下纵向排版）
+       modules 勾选：base 角色基础信息 / gallery 立绘图集 / story 全部故事分支 / tags 标签分类 /
+                     collections 参与的故事合集 / aff 人际关系&好感度（PDF 与长图共用同一套选项）
+       状态维度：?state=<sid> 导出指定单一状态；?all=1 导出该角色全部状态（每套状态独立章节）。
+       states_detail 非空时按「全部状态」渲染（每套状态一个章节）；否则渲染单一状态 char。 #}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ system_name }} · 角色设定档案书</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% if fmt == 'img' %}
+    <script src="/static/vendor/html2canvas.min.js"></script>
+    {% endif %}
+</head>
+<body class="{{ 'fmt-img' if fmt == 'img' else 'fmt-pdf' }}">
+    {% set ex_name = (char.name if char else (states_detail[0].char.name if states_detail else '角色档案')) %}
+    {% set ROLE_NAMES = {'main':'主角','support':'配角','cameo':'路过'} %}
+
+    {# ---------- 单套状态渲染宏（base / gallery / story / tags / collections / aff 六模块） ---------- #}
+    {% macro state_block(cc, rl, ccols, sname) %}
+    {% set STATUS_NAMES = {'alive':'存活','dead':'死亡','missing':'失踪','unknown':'未知'} %}
+    {% set st_norm = cc.status if cc.status in STATUS_NAMES else 'unknown' %}
+    {% set st_cls = 'st-' ~ st_norm %}
+    {% set branches = cc.story_branches if cc.story_branches else ([{'title':'','content':cc.story}] if cc.story else []) %}
+
+    {# ---------- 模块：角色基础信息 ---------- #}
+    {% if 'base' in modules %}
+    {# 大标题/副标题已移至档案书主体区（仅渲染一次，全状态导出不再重复 N 次） #}
+    <div class="flex justify-between text-xs text-muted" style="margin-top:4px;">
+        {% if show_no %}<span>No. {{ cc.archive_no or cc.id }}</span>{% endif %}
+        <span>建档日期：{{ cc.created_at }}</span>
+    </div>
+
+    <!-- 角色名与状态 -->
+    <h2 style="text-align:center;font-size:24px;font-weight:800;color:var(--brown-d);letter-spacing:2px;margin:24px 0 10px;">{{ cc.name }}</h2>
+    <div class="text-center">
+        <span class="st-badge {{ st_cls }}"><span class="st-dot"></span>{{ STATUS_NAMES[st_norm] }}</span>
+        {% if sname %}<span class="text-xs text-muted" style="margin-left:10px;">角色状态：{{ sname }}</span>{% endif %}
+    </div>
+
+    {% if cc.intro %}
+    <div class="sec-title">简介</div>
+    <div class="print-intro" style="line-height:1.9;">{{ cc.intro }}</div>
+    {% endif %}
+
+    <!-- 结构化属性 -->
+    <div class="sec-title">结构化属性</div>
+    <table class="attr-table">
+        {% if cc.attrs %}
+            {% for a in cc.attrs %}
+            <tr>
+                <th>{{ a.attr_key or '—' }}</th>
+                <td>{% if a.attr_value %}{{ a.attr_value }}{% else %}<span class="empty-cell">—</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr><th class="empty-cell">暂无属性</th><td class="empty-cell">—</td></tr>
+        {% endif %}
+    </table>
+    {% endif %}
+
+    {# ---------- 模块：立绘图集 ---------- #}
+    {% if 'gallery' in modules %}
+    {# 中性灰剪影占位（旧版 default_cover.svg 为硬编码羊皮纸色，已弃用删除） #}
+    {% set ph_img = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Ccircle cx='100' cy='72' r='34' fill='%238f8a83' opacity='.5'/%3E%3Cpath d='M32 184c7-56 37-82 68-82s61 26 68 82z' fill='%238f8a83' opacity='.5'/%3E%3C/svg%3E" %}
+    <!-- 封面立绘（未设封面时回退首子图集首图） -->
+    {% set cv = cc.cover or cc.cover_eff %}
+    {% if cv %}
+    <img class="print-cover" src="{{ '/static/' ~ cv }}" onerror="this.src='{{ ph_img }}'"
+         style="max-width:300px;width:100%;margin:16px auto;border-radius:8px;border:1px solid var(--line-d);display:block;">
+    {% else %}
+    <img class="print-cover" src="{{ ph_img }}"
+         style="max-width:300px;width:100%;margin:16px auto;border-radius:8px;border:1px solid var(--line-d);display:block;">
+    {% endif %}
+    <!-- 图集：按子图集分组导出（标题 + 备注 + 图片与图注），无子图集时回退扁平图集 -->
+    {% set albums = cc.albums if cc.albums else ([{'name':'图集','note':'','images':cc.images}] if cc.images else []) %}
+    {% for al in albums %}
+    <div class="print-album" style="margin-top:26px;">
+        <div class="sec-title">{{ al.name or '图集' }}{% if al.note %}<span class="text-xs text-muted" style="font-weight:400;margin-left:8px">{{ al.note }}</span>{% endif %}</div>
+        {% for img in al.images %}
+        <div style="margin-bottom:20px;">
+            {% if img.path %}
+            {# 图片丢失时降级为占位图（与封面 default_cover.svg 行为一致），图注追加标注 #}
+            <img src="{{ '/static/' ~ img.path }}"
+                 onerror="this.onerror=null;this.src='{{ ph_img }}';var n=this.parentElement&&this.parentElement.querySelector('.missing-note');if(n)n.style.display='inline';"
+                 style="max-width:100%;margin:0 auto;border-radius:8px;border:1px solid var(--line-d);display:block;">
+            {% endif %}
+            <div class="text-xs text-muted text-center mt-2">{{ img.caption or '（无图注）' }}{% if img.path %}<span class="missing-note" style="display:none">（图片丢失）</span>{% endif %}</div>
+        </div>
+        {% endfor %}
+        {% if not al.images %}<div class="text-sm text-muted">（该子图集尚未上传图片）</div>{% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {# ---------- 模块：全部故事分支 ---------- #}
+    {% if 'story' in modules and branches %}
+    <div class="sec-title">角色故事</div>
+    {% for b in branches %}
+    <div class="print-branch" data-branch="{{ loop.index }}">
+        {% if b.title %}<div class="print-branch-title">{{ b.title }}</div>{% endif %}
+        <div class="rich-text print-branch-content" data-rich>{{ b.content or '' }}</div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {# ---------- 模块：标签分类 ---------- #}
+    {% if 'tags' in modules %}
+    <div class="sec-title">标签与分组</div>
+    <div class="text-sm" style="line-height:2;">
+        <div>标签：{{ cc.tags | map(attribute='name') | join('、') or '暂无标签' }}</div>
+        <div>分组：{{ cc.groups | map(attribute='name') | join('、') or '暂无分组' }}</div>
+    </div>
+    {% endif %}
+
+    {# ---------- 模块：参与的故事合集（含各合集内的出场身份：主角 / 配角 / 路过） ---------- #}
+    {% if 'collections' in modules %}
+    <div class="sec-title">参与的故事合集</div>
+    {% if ccols %}
+    <div class="text-sm" style="line-height:2;">
+        {% for ccx in ccols %}
+        <div>
+            <b>{{ ccx.name or '未命名合集' }}</b>
+            {% if ccx.role_tag and ROLE_NAMES[ccx.role_tag] %}
+            <span class="rtag rtag-{{ ccx.role_tag }}">{{ ROLE_NAMES[ccx.role_tag] }}</span>
+            {% endif %}
+            {% if ccx.bound_state_name and ccx.bound_state_name != sname %}
+            <span class="rtag">{{ ccx.bound_state_name }} 状态</span>
+            {% endif %}
+            <span class="text-muted">（{{ ccx.chapter_count or 0 }} 章）</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-sm text-muted">暂无参与的故事合集</div>
+    {% endif %}
+    {% endif %}
+
+    {# ---------- 模块：关联世界观（角色侧软关联索引，跨状态全局生效） ---------- #}
+    {% if 'world' in modules %}
+    <div class="sec-title">关联世界观</div>
+    {% if cc.worlds %}
+    <div class="text-sm" style="line-height:2;">
+        {% for w in cc.worlds %}
+        <div>📖 <b>{{ w.title or '未命名资料' }}</b>{% if w.category %}<span class="text-muted">（{{ w.category }}）</span>{% endif %}</div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-sm text-muted">暂无关联的世界观资料</div>
+    {% endif %}
+    {% endif %}
+
+    {# ---------- 模块：人际关系&好感度 ---------- #}
+    {% if 'aff' in modules %}
+    <div class="sec-title">人际关系</div>
+    {% if rl %}
+    <div class="print-rel-grid">
+        {% for r in rl %}
+        <div class="print-rel-item">
+            <div class="print-rel-head">
+                <span class="print-rel-pair"><b class="print-rel-name">{{ r.from_name or '#' ~ r.from_id }}</b><span class="print-rel-arrow">{{ '⇄' if r.bidirectional else '→' }}</span><b class="print-rel-name">{{ r.to_name or '#' ~ r.to_id }}</b></span>
+                {% if r.to_state_name %}<span class="rtag">{{ r.to_state_name }}（指向状态）</span>{% endif %}
+            </div>
+            <div class="print-rel-desc{% if not r.description %} print-rel-empty{% endif %}">{{ r.description or '（无描述）' }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif cc.affections or cc.aff_in %}
+    <div class="text-sm text-muted">人际关系以下方好感度记录呈现</div>
+    {% else %}
+    <div class="text-sm text-muted">暂无人物关系记录</div>
+    {% endif %}
+    {% if cc.affections %}
+    <div class="sec-title" style="margin-top:16px;">好感度 · TA 对别人</div>
+    <table class="attr-table print-aff-table">
+        <thead><tr><th style="width:32%;">对象</th><th style="width:30%;">好感度</th><th style="width:14%;">分组</th><th>备注</th></tr></thead>
+        {% for a in cc.affections %}
+        {% set v = a.value if a.value is not none else 50 %}
+        <tr>
+            <th>{{ a.to_name or ('#' ~ a.to_id) }}{% if a.to_state_name %} <span class="rtag">{{ a.to_state_name }}</span>{% endif %}</th>
+            <td>
+                {% for bin in bins %}{% if v >= bin.min and v <= bin.max %}
+                <div class="print-aff-valrow"><b style="color:{{ bin.color }};">{{ v }}</b><span class="aff-badge" style="background:{{ bin.color }}26;color:{{ bin.color }};border-color:{{ bin.color }}55">{{ bin.label }}</span></div>
+                <div class="print-aff-bar"><span style="width:{{ v | aff_bar_w }}%;background:{{ bin.color }};"></span></div>
+                {% endif %}{% endfor %}
+            </td>
+            <td>{{ a.rel_group or '其他' }}</td>
+            <td class="text-muted">{{ a.note or '' }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+    {% if cc.aff_in %}
+    <div class="sec-title" style="margin-top:16px;">好感度 · 别人对 TA</div>
+    <table class="attr-table print-aff-table">
+        <thead><tr><th style="width:32%;">对象</th><th style="width:30%;">好感度</th><th style="width:14%;">分组</th><th>备注</th></tr></thead>
+        {% for a in cc.aff_in %}
+        {% set v = a.value if a.value is not none else 50 %}
+        <tr>
+            <th>{{ a.from_name or ('#' ~ a.from_id) }}{% if a.from_state_name %} <span class="rtag">{{ a.from_state_name }}</span>{% endif %}</th>
+            <td>
+                {% for bin in bins %}{% if v >= bin.min and v <= bin.max %}
+                <div class="print-aff-valrow"><b style="color:{{ bin.color }};">{{ v }}</b><span class="aff-badge" style="background:{{ bin.color }}26;color:{{ bin.color }};border-color:{{ bin.color }}55">{{ bin.label }}</span></div>
+                <div class="print-aff-bar"><span style="width:{{ v | aff_bar_w }}%;background:{{ bin.color }};"></span></div>
+                {% endif %}{% endfor %}
+            </td>
+            <td>{{ a.rel_group or '其他' }}</td>
+            <td class="text-muted">{{ a.note or '' }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+    {% endif %}
+    {% endmacro %}
+
+    <!-- 顶部操作区（打印时自动隐藏） -->
+    <div class="print-actions no-print" style="text-align:center;padding:18px 16px;background:var(--bg-deep);border-bottom:1px solid var(--line);">
+        {% if fmt == 'img' %}
+        <button class="btn btn-gold" id="btn-dl-img" onclick="downloadLongImage(DL_NAME)">⬇ 下载长图 PNG</button>
+        <span class="text-sm text-muted" style="margin:0 12px;">已按勾选模块生成档案袋风格长图预览，点击上方按钮保存图片</span>
+        {% else %}
+        <button class="btn btn-gold" onclick="window.print()">🖨 打印 / 另存为 PDF</button>
+        {% endif %}
+        <a class="btn btn-outline" href="/" style="margin-left:10px;">← 返回档案库</a>
+    </div>
+
+    <!-- 档案书主体 -->
+    <div class="print-sheet paper" style="max-width:820px;margin:20px auto;padding:34px 40px;">
+
+        {# 档案书抬头：全局仅渲染一次（原在 state_block 宏内，全状态导出会重复 N 次） #}
+        {% if 'base' in modules %}
+        <h1 style="text-align:center;font-size:26px;font-weight:800;color:var(--brown-d);letter-spacing:4px;margin:4px 0;">{{ system_name }}</h1>
+        <div class="text-center text-muted" style="font-size:14px;letter-spacing:2px;">角色设定档案书</div>
+        {% endif %}
+
+        {% if states_detail %}
+        <!-- 全部状态导出：每套状态独立章节（含该状态全部独立数据） -->
+        {% for sd in states_detail %}
+        <div class="print-state-divider" style="margin:28px 0 6px;padding:8px 12px;background:var(--paper2);border:1px dashed var(--line-d);border-radius:8px;">
+            <b style="color:var(--brown-d);letter-spacing:1px;">状态章节 · {{ sd.state.name }}</b>
+            {% if sd.state.is_default %}<span class="text-muted text-sm" style="margin-left:8px;">（默认展示状态）</span>{% endif %}
+        </div>
+        {{ state_block(sd.char, sd.rels, sd.char_collections, sd.state.name) }}
+        {% endfor %}
+        {% elif char %}
+        {{ state_block(char, rels, char_collections, state_name) }}
+        {% else %}
+        <!-- 角色不存在 -->
+        <div class="empty-tip">
+            <div class="empty-icon">🗂️</div>
+            <div class="empty-main">角色不存在或已被删除</div>
+            <div class="empty-sub">该档案可能已从档案库中移除</div>
+            <a class="btn btn-sm" href="/">返回档案库</a>
+        </div>
+        {% endif %}
+
+        <!-- 页脚 -->
+        <div class="text-xs text-muted text-center mt-3" style="border-top:1px dashed var(--line-d);padding-top:12px;letter-spacing:1px;">
+            {{ system_name }} · 本地档案打印件 · 生成于 <span id="print-date"></span>
+        </div>
+    </div>
+
+    <!-- 公共脚本：提供 renderRich 等能力（commonReady 会自行安全初始化） -->
+    <script src="/static/js/common.js?v=202610136"></script>
+    <script>
+    const __IS_IMG = {{ "true" if fmt == 'img' else "false" }};
+    const __DL = {{ "true" if request.args.get('dl') == '1' else "false" }};
+    const __EX_NAME = {{ ex_name | tojson }};
+
+    /** 长图导出：整页滚动高度截图（分辨率 2 倍，文字与立绘清晰） */
+    const DL_NAME = window.safeFileName(__EX_NAME || "角色档案", "角色档案");   // 净化非法文件名字符（safeFileName 见 common.js）
+
+
+    (async function () {
+        // 等待公共初始化完成（打印页无需系统设置，但仍等待以防报错）
+        await window.commonReady;
+        // 还原各故事分支富文本标记（textContent 保留原始换行，经 renderRich 转 <br>）
+        $$('[data-rich]').forEach(el => {
+            el.innerHTML = renderRich(el.textContent);
+        });
+        // 打印件 / 长图强制展开全部剧透内容
+        $$('.spoiler-blur').forEach(s => s.classList.add('revealed'));
+        // 填充生成日期（精确到分钟，与 DOCX 导出粒度一致）
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        $('#print-date').textContent = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+            + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        // dl=1：直接执行导出（长图自动下载；PDF 自动唤起打印）
+        if (__DL && {{ "true" if (char or states_detail) else "false" }}) {
+            setTimeout(() => {
+                if (__IS_IMG) downloadLongImage(DL_NAME);
+                else window.print();
+            }, 600);
+        }
+    })();
+    </script>
+</body>
+</html>

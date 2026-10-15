@@ -1,0 +1,6 @@
+# 角色档案展柜管理系统 依赖清单
+# 安装方式：pip install -r requirements.txt
+# Python 版本要求：>= 3.8（建议 3.9+）
+Flask>=2.3.0
+Pillow>=10.0.0
+waitress>=2.1.0   # 生产启动用（python app.py --serve）；未安装不影响日常 debug 启动

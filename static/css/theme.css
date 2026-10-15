@@ -1,0 +1,286 @@
+/* ====================================================================
+   theme.css —— 多主题系统（角色档案展柜）
+   --------------------------------------------------------------------
+   · 默认主题 = 护眼·浅色纸感（oc_theme 缺失时回退）
+   · 10 套主题：护眼 / 天青蓝 / 落日橘 / 极简白 / 暗夜蓝 / 水墨 / 赛博柔光 / 樱雾粉 / 莫兰迪 / 薄荷雾霾
+   · 仅切换色彩 token，不动布局/字体/JS 逻辑；SVG 图标与 rgba 遮罩一并纳入 token
+   · 与「对比度修正(#3)」合并：导航文字统一为浅色 nav-text，按钮文字随主色深浅自适应
+   ==================================================================== */
+
+/* ---------------- 默认（= 护眼） ---------------- */
+:root {
+    --bg: #ece6d8; --bg-deep: #e0d8c4;
+    --paper: #f5efe2; --paper2: #efe7d6; --paper3: #e7ddc8;
+    --line: #ddd2bb; --line-d: #c9bd9f;
+    --brown: #8a7a4e; --brown-l: #9c8b5c; --brown-d: #5c4f3b;
+    --ink: #463e2e; --muted: #7a6f58;
+    --gold: #9c7b4a;
+    --green: #3d8b5e; --gray: #8a8a8a; --orange: #d98a3d; --xgrey: #b9b9b9;
+    --danger: #a85a4a; --danger-hover: #bd6a58;
+    --nav-text: #f3ecdd; --btn-text: #2e2817; --on-accent: #2e2817;
+    --gold-hover: #ad9063;
+    --star: #b89456; --star-2: #d8c089; --star-deep: #7a5f2c;
+    --star-deep-text: #fff7e6; --star-text: #5e4a22; --star-bg: rgba(156, 123, 74, .22);
+    --surface-input: #f7f2e6; --paper-grad-a: #f7f2e6; --paper-grad-b: #ece2cf;
+    --img-fallback: #e7ddc8;
+    --brand-fill: #e6dcc4; --brand-stroke: #6f6350;
+    --toast-ok: #6f7d4a;
+    --brown-rgb: 138, 122, 78; --brown-d-rgb: 92, 79, 59; --gold-rgb: 156, 123, 74;
+    --nav-text-rgb: 243, 236, 221;
+    --nav-bg: linear-gradient(180deg, #5c4f3b, #46382a);
+    --border: var(--line-d);
+    /* 状态徽章底色（主题中性，浅色底） */
+    --st-alive-bg: #e4f3e9; --st-alive-text: #2c6f49; --st-alive-bd: #b9ddc7;
+    --st-dead-bg: #eeeeee; --st-dead-text: #6d6d6d; --st-dead-bd: #d6d6d6;
+    --st-missing-bg: #fbefe0; --st-missing-text: #b06a24; --st-missing-bd: #eccaa2;
+    --st-unknown-bg: #f1f1f1; --st-unknown-text: #979797; --st-unknown-bd: #e0e0e0;
+}
+
+/* ---------------- 护眼（浅色纸感） ---------------- */
+[data-theme="eye"] {
+    --nav-bg: linear-gradient(180deg, #5c4f3b, #46382a);
+    --bg: #ece6d8; --bg-deep: #e0d8c4;
+    --paper: #f5efe2; --paper2: #efe7d6; --paper3: #e7ddc8;
+    --line: #ddd2bb; --line-d: #c9bd9f;
+    --brown: #8a7a4e; --brown-l: #9c8b5c; --brown-d: #5c4f3b;
+    --ink: #463e2e; --muted: #7a6f58;
+    --gold: #9c7b4a; --danger: #a85a4a; --danger-hover: #bd6a58;
+    --nav-text: #f3ecdd; --btn-text: #2e2817; --on-accent: #2e2817; --gold-hover: #ad9063;
+    --star: #b89456; --star-2: #d8c089; --star-deep: #7a5f2c;
+    --star-deep-text: #fff7e6; --star-text: #5e4a22; --star-bg: rgba(156, 123, 74, .22);
+    --surface-input: #f7f2e6; --paper-grad-a: #f7f2e6; --paper-grad-b: #ece2cf; --img-fallback: #e7ddc8;
+    --brand-fill: #e6dcc4; --brand-stroke: #6f6350; --toast-ok: #6f7d4a;
+    --brown-rgb: 138, 122, 78; --brown-d-rgb: 92, 79, 59; --gold-rgb: 156, 123, 74;
+    --nav-text-rgb: 243, 236, 221;
+}
+
+/* ---------------- 天青蓝（宋瓷国风） ---------------- */
+[data-theme="celadon"] {
+    --nav-bg: linear-gradient(180deg, #2f5d63, #24474c);
+    --bg: #e9eef0; --bg-deep: #dde6e8;
+    --paper: #f6f9fa; --paper2: #eef3f4; --paper3: #e3ebed;
+    --line: #cdd9dc; --line-d: #aebfc3;
+    --brown: #2f6b78; --brown-l: #3f8492; --brown-d: #2f5d63;
+    --ink: #2a3b3e; --muted: #5f8086;
+    --gold: #5a9aa0; --danger: #b5564e; --danger-hover: #c4665c;
+    --nav-text: #e8f4f2; --btn-text: #ffffff; --on-accent: #ffffff; --gold-hover: #6fb1b6;
+    --star: #3f8492; --star-2: #7fb4ba; --star-deep: #1f4a52;
+    --star-deep-text: #eafafa; --star-text: #16363c; --star-bg: rgba(47, 107, 120, .18);
+    --surface-input: #f6f9fa; --paper-grad-a: #f6f9fa; --paper-grad-b: #e3ebed; --img-fallback: #e3ebed;
+    --brand-fill: #dce8ea; --brand-stroke: #5f8086; --toast-ok: #5f8a6a;
+    --brown-rgb: 47, 107, 120; --brown-d-rgb: 47, 93, 99; --gold-rgb: 90, 154, 160;
+    --nav-text-rgb: 232, 244, 242;
+}
+
+/* ---------------- 落日橘 ---------------- */
+[data-theme="sunset"] {
+    --nav-bg: linear-gradient(180deg, #8a3d1f, #6e2f17);
+    --bg: #fdf0e4; --bg-deep: #f6e6d6;
+    --paper: #fff7ee; --paper2: #fbeede; --paper3: #f6e2d2;
+    --line: #f0d8bf; --line-d: #e0c0a0;
+    --brown: #e07a2f; --brown-l: #ec8c45; --brown-d: #8a3d1f;
+    --ink: #4a2a18; --muted: #9a6a48;
+    --gold: #c25a2a; --danger: #b5402e; --danger-hover: #c6523c;
+    --nav-text: #fdeede; --btn-text: #2e1405; --on-accent: #2e1405; --gold-hover: #d2692f;
+    --star: #c2692f; --star-2: #e79a5a; --star-deep: #8a3d1f;
+    --star-deep-text: #fff3e8; --star-text: #5a2e12; --star-bg: rgba(224, 122, 47, .18);
+    --surface-input: #fff7ee; --paper-grad-a: #fff7ee; --paper-grad-b: #f6e2d2; --img-fallback: #f6e2d2;
+    --brand-fill: #fbeede; --brand-stroke: #9a6a48; --toast-ok: #6f8a3a;
+    --brown-rgb: 224, 122, 47; --brown-d-rgb: 138, 61, 31; --gold-rgb: 194, 90, 42;
+    --nav-text-rgb: 253, 238, 222;
+}
+
+/* ---------------- 极简白色 ---------------- */
+[data-theme="pure"] {
+    --nav-bg: linear-gradient(180deg, #ffffff, #f0f0f0);
+    --bg: #f7f7f7; --bg-deep: #efefef;
+    --paper: #ffffff; --paper2: #f7f7f7; --paper3: #f1f1f1;
+    --line: #e6e6e6; --line-d: #d2d2d2;
+    --brown: #3f3f3f; --brown-l: #6a6a6a; --brown-d: #1f1f1f;
+    --ink: #222222; --muted: #7a7a7a;
+    --gold: #efefef; --danger: #c0392b; --danger-hover: #d24535;
+    --nav-text: #2a2a2a; --btn-text: #222222; --on-accent: #222222; --gold-hover: #e6e6e6;
+    --star: #444444; --star-2: #666666; --star-deep: #333333;
+    --star-deep-text: #ffffff; --star-text: #333333; --star-bg: rgba(0, 0, 0, .08);
+    --surface-input: #ffffff; --paper-grad-a: #ffffff; --paper-grad-b: #f3f3f3; --img-fallback: #f1f1f1;
+    --brand-fill: #e8e8e8; --brand-stroke: #777777; --toast-ok: #2e7d4f;
+    --brown-rgb: 34, 34, 34; --brown-d-rgb: 0, 0, 0; --gold-rgb: 239, 239, 239;
+    --nav-text-rgb: 42, 42, 42;
+}
+
+/* ---------------- 暗夜蓝 ---------------- */
+[data-theme="midnight"] {
+    --nav-bg: linear-gradient(180deg, #1b2435, #121a28);
+    --bg: #0f1623; --bg-deep: #162033;
+    --paper: #18222f; --paper2: #1f2c3d; --paper3: #243349;
+    --line: #2a3850; --line-d: #34465f;
+    --brown: #4f8cff; --brown-l: #6ba0ff; --brown-d: #d9e4f5;
+    --ink: #e8eef7; --muted: #9fb0c7;
+    --gold: #7fb0ff; --danger: #e8766b; --danger-hover: #ef8a80;
+    --nav-text: #dce6f5; --btn-text: #0a0f18; --on-accent: #0a0f18; --gold-hover: #9cc2ff;
+    --star: #5a8de0; --star-2: #8fb4ee; --star-deep: #1b3a6e;
+    --star-deep-text: #eaf1ff; --star-text: #16335c; --star-bg: rgba(79, 140, 255, .2);
+    --surface-input: #1f2c3d; --paper-grad-a: #1c2738; --paper-grad-b: #16202e; --img-fallback: #22304a;
+    --brand-fill: #cdd9ea; --brand-stroke: #9fb0c7; --toast-ok: #8fd17a;
+    --brown-rgb: 79, 140, 255; --brown-d-rgb: 27, 36, 53; --gold-rgb: 127, 176, 255;
+    --nav-text-rgb: 220, 230, 245;
+}
+
+/* ---------------- 水墨 ---------------- */
+[data-theme="ink"] {
+    --nav-bg: linear-gradient(180deg, #33312e, #262420);
+    --bg: #efece6; --bg-deep: #e6e2d9;
+    --paper: #faf8f3; --paper2: #f3efe7; --paper3: #ece8de;
+    --line: #ddd8cf; --line-d: #c7c0b3;
+    --brown: #5e554a; --brown-l: #6f6457; --brown-d: #33312e;
+    --ink: #2b2824; --muted: #6f685e;
+    --gold: #9c3b2e; --danger: #b0473a; --danger-hover: #c0503f;
+    --nav-text: #f2efe9; --btn-text: #fdf6ec; --on-accent: #fdf6ec; --gold-hover: #b1483a;
+    --star: #7a4a3e; --star-2: #a8776a; --star-deep: #4a3a32;
+    --star-deep-text: #f6f0ea; --star-text: #3a2e26; --star-bg: rgba(94, 85, 74, .18);
+    --surface-input: #faf8f3; --paper-grad-a: #faf8f3; --paper-grad-b: #ece8de; --img-fallback: #ece8de;
+    --brand-fill: #f2efe9; --brand-stroke: #6f685e; --toast-ok: #6c7a4e;
+    --brown-rgb: 94, 85, 74; --brown-d-rgb: 51, 49, 46; --gold-rgb: 156, 59, 46;
+    --nav-text-rgb: 242, 239, 233;
+}
+
+/* ---------------- 赛博（柔光） ---------------- */
+[data-theme="cyber"] {
+    --nav-bg: linear-gradient(180deg, #14101e, #0d0a16);
+    --bg: #161122; --bg-deep: #1d1730;
+    --paper: #211a2e; --paper2: #2a2240; --paper3: #322a4e;
+    --line: #38305a; --line-d: #473c70;
+    --brown: #9b8ad4; --brown-l: #b0a2e0; --brown-d: #e0d6f5;
+    --ink: #ece6ff; --muted: #b3a6d6;
+    --gold: #7fc8b8; --danger: #d98aa0; --danger-hover: #e29bb0;
+    --nav-text: #e0d4ff; --btn-text: #1c1530; --on-accent: #1c1530; --gold-hover: #9fd6c8;
+    --star: #9b8ad4; --star-2: #c0b2ea; --star-deep: #5a4a86;
+    --star-deep-text: #ece6ff; --star-text: #3a2e5c; --star-bg: rgba(155, 138, 212, .2);
+    --surface-input: #2a2240; --paper-grad-a: #251d34; --paper-grad-b: #1c1530; --img-fallback: #2e2647;
+    --brand-fill: #d8cff0; --brand-stroke: #b3a6d6; --toast-ok: #7fd0b0;
+    --brown-rgb: 155, 138, 212; --brown-d-rgb: 20, 16, 30; --gold-rgb: 127, 200, 184;
+    --nav-text-rgb: 224, 212, 255;
+}
+
+/* ---------------- 樱雾粉 ---------------- */
+[data-theme="sakura"] {
+    --nav-bg: linear-gradient(180deg, #97486a, #7d3a58);
+    --bg: #fbeef0; --bg-deep: #f6e2e6;
+    --paper: #fff6f7; --paper2: #fbeef1; --paper3: #f6e2e6;
+    --line: #f0cfd8; --line-d: #e2bcc6;
+    --brown: #e3a7bd; --brown-l: #ecbbcd; --brown-d: #97486a;
+    --ink: #4a3a3e; --muted: #9a7f86;
+    --gold: #c97a9a; --danger: #c25b73; --danger-hover: #cf6c83;
+    --nav-text: #fdeef2; --btn-text: #4a2533; --on-accent: #4a2533; --gold-hover: #d892ac;
+    --star: #cf86a1; --star-2: #eab6c8; --star-deep: #97486a;
+    --star-deep-text: #fdeef2; --star-text: #5a2f43; --star-bg: rgba(201, 122, 154, .18);
+    --surface-input: #fff6f7; --paper-grad-a: #fff6f7; --paper-grad-b: #f6e2e6; --img-fallback: #f6e2e6;
+    --brand-fill: #fdeef2; --brand-stroke: #9a7f86; --toast-ok: #7a9a6a;
+    --brown-rgb: 201, 122, 154; --brown-d-rgb: 151, 72, 106; --gold-rgb: 201, 122, 154;
+    --nav-text-rgb: 253, 238, 242;
+}
+
+/* ---------------- 莫兰迪 ---------------- */
+[data-theme="morandi"] {
+    --nav-bg: linear-gradient(180deg, #5e5d56, #4c4b45);
+    --bg: #ecebe6; --bg-deep: #e2e1da;
+    --paper: #f5f4ef; --paper2: #efeee8; --paper3: #e4e2d9;
+    --line: #d8d6cd; --line-d: #c4c2b8;
+    --brown: #9a8f7d; --brown-l: #aaa094; --brown-d: #5e5d56;
+    --ink: #3f3e39; --muted: #7d7c74;
+    --gold: #8f9b8e; --danger: #a8807a; --danger-hover: #b58d87;
+    --nav-text: #f2f1ec; --btn-text: #2e2a22; --on-accent: #2e2a22; --gold-hover: #a3aea2;
+    --star: #8a8270; --star-2: #b3ad9e; --star-deep: #5e5d56;
+    --star-deep-text: #f4f3ee; --star-text: #3f3e39; --star-bg: rgba(154, 143, 125, .18);
+    --surface-input: #f5f4ef; --paper-grad-a: #f5f4ef; --paper-grad-b: #e4e2d9; --img-fallback: #e4e2d9;
+    --brand-fill: #f2f1ec; --brand-stroke: #7d7c74; --toast-ok: #7e9070;
+    --brown-rgb: 154, 143, 125; --brown-d-rgb: 94, 93, 86; --gold-rgb: 143, 155, 142;
+    --nav-text-rgb: 242, 241, 236;
+}
+
+/* ---------------- 薄荷雾霾 ---------------- */
+[data-theme="mint"] {
+    --nav-bg: linear-gradient(180deg, #436a63, #35544e);
+    --bg: #eaf1ef; --bg-deep: #dde9e5;
+    --paper: #f5faf8; --paper2: #eef4f2; --paper3: #dce9e5;
+    --line: #cfe0db; --line-d: #b8ccc6;
+    --brown: #8fbfb2; --brown-l: #a3cdc1; --brown-d: #436a63;
+    --ink: #33403c; --muted: #789089;
+    --gold: #6fa89c; --danger: #c47a86; --danger-hover: #cf8a95;
+    --nav-text: #eef6f3; --btn-text: #1f3a35; --on-accent: #1f3a35; --gold-hover: #86c4b9;
+    --star: #7aab9e; --star-2: #a6cdc4; --star-deep: #436a63;
+    --star-deep-text: #eef6f3; --star-text: #2f4a44; --star-bg: rgba(143, 191, 178, .18);
+    --surface-input: #f5faf8; --paper-grad-a: #f5faf8; --paper-grad-b: #dce9e5; --img-fallback: #dce9e5;
+    --brand-fill: #eef6f3; --brand-stroke: #789089; --toast-ok: #6fa089;
+    --brown-rgb: 143, 191, 178; --brown-d-rgb: 67, 106, 99; --gold-rgb: 111, 168, 156;
+    --nav-text-rgb: 238, 246, 243;
+}
+
+/* ============================================================
+   组件级覆盖（仅针对主题适配的特例，避免破窗）
+   ============================================================ */
+
+/* 品牌 SVG 图标：跟随主题（fill/stroke 覆盖 presentation 属性） */
+.brand-icon path { stroke: var(--brand-stroke); }
+.brand-icon path:first-child { fill: var(--brand-fill); }
+
+/* 状态徽章底色：随主题套用浅色底（仅浅色调，深主题下仍清晰） */
+.st-alive { background: var(--st-alive-bg); color: var(--st-alive-text); border-color: var(--st-alive-bd); }
+.st-dead { background: var(--st-dead-bg); color: var(--st-dead-text); border-color: var(--st-dead-bd); }
+.st-missing { background: var(--st-missing-bg); color: var(--st-missing-text); border-color: var(--st-missing-bd); }
+.st-unknown { background: var(--st-unknown-bg); color: var(--st-unknown-text); border-color: var(--st-unknown-bd); }
+
+/* 极简白色：白底主按钮需描边可见；导航/选中用灰阶，不引入异色 */
+[data-theme="pure"] .btn { background: #ffffff; color: #222222; border: 1px solid var(--line-d); }
+[data-theme="pure"] .btn:hover { background: #ececec; }
+[data-theme="pure"] .nav-links a:hover { background: rgba(0, 0, 0, .06); }
+[data-theme="pure"] .nav-links a.active { background: rgba(0, 0, 0, .08); box-shadow: inset 0 -2px 0 var(--ink); }
+[data-theme="pure"] .btn-outline.on { background: #3f3f3f; color: #ffffff; border-color: #3f3f3f; }
+/* 极简白色主题：--gold 为浅灰，激活侧在白底导航上偏弱，按本主题灰阶惯例加深保证可辨识 */
+[data-theme="pure"] .mode-seg button[aria-pressed="true"] { background: #3f3f3f; color: #ffffff; }
+[data-theme="pure"] .chip.on { background: var(--accent); border-color: var(--line-d); color: var(--ink); }
+[data-theme="pure"] .gallery-arrow,
+[data-theme="pure"] .viewer-close { background: rgba(0, 0, 0, .5); color: #fff; }
+[data-theme="pure"] .gallery-arrow:hover,
+[data-theme="pure"] .viewer-close:hover { background: rgba(0, 0, 0, .7); }
+[data-theme="pure"] .gallery-counter { background: rgba(0, 0, 0, .5); color: #fff; }
+[data-theme="pure"] .viewer-caption { color: #e8e8e8; }
+[data-theme="pure"] .btn-ghost { background: rgba(0, 0, 0, .04); border-color: var(--line-d); color: var(--ink); }
+[data-theme="pure"] .btn-ghost:hover { background: rgba(0, 0, 0, .08); }
+[data-theme="pure"] #topbar { box-shadow: 0 1px 4px rgba(0, 0, 0, .12); border-bottom: 1px solid var(--line-d); }
+/* 白底导航：深字不需要深色 text-shadow（会显脏） */
+[data-theme="pure"] .sys-name { text-shadow: none; }
+
+/* ============================================================
+   深色主题（暗夜蓝 / 赛博柔光）：描边按钮可点击性增强
+   —— 通用描边按钮的「暗边框 + 低饱和主题字」在深底上不像按钮；
+      常态即给主题色淡填充 + 亮边框 + 近白字（亮度差 + 色相差双重对比），
+      hover 加深填充、边框/字再提亮，激活实底语义不变
+   ============================================================ */
+[data-theme="midnight"] .btn-outline,
+[data-theme="cyber"] .btn-outline {
+    background: rgba(var(--brown-rgb), .16);
+    border-color: rgba(var(--brown-rgb), .75);
+    color: var(--ink);
+}
+[data-theme="midnight"] .btn-outline:hover,
+[data-theme="cyber"] .btn-outline:hover {
+    background: rgba(var(--brown-rgb), .3);
+    border-color: var(--brown-l);
+    color: var(--ink);
+}
+[data-theme="midnight"] .btn-outline.on,
+[data-theme="cyber"] .btn-outline.on {
+    background: var(--brown); color: var(--on-accent); border-color: var(--brown);
+}
+/* 模式切换容器边框同步提亮（网络图 / 关系列列表锚点等） */
+[data-theme="midnight"] .rel-mode-group,
+[data-theme="cyber"] .rel-mode-group {
+    border-color: rgba(var(--brown-rgb), .4);
+}
+
+/* 主题切换过渡（不闪烁、不卡顿） */
+body, #topbar, .paper, .char-card, .modal-panel, .drawer, .btn, .chip, .inp,
+.nav-links a, .album-tab, .wc-grpchip, .aff-pick-grpchip, .tag-member-chip {
+    transition: background-color .3s ease, color .3s ease, border-color .3s ease, box-shadow .3s ease;
+}

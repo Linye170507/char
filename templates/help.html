@@ -1,0 +1,1238 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    /* ============================================================
+       帮助与文档页专属样式（浅色档案袋纸质风格）
+       · 只在 help.html 内生效，不污染全局 style.css
+    ============================================================ */
+
+    /* ---- 帮助中心 Hero（标题 + 居中大搜索框 + 快捷入口） ---- */
+    .help-hero {
+        background: linear-gradient(180deg, var(--paper-grad-a, #fdf9ef), var(--paper-grad-b, #f4ecd6));
+        border: 1px solid var(--line); border-radius: 10px;
+        padding: 30px 28px 24px; text-align: center; margin-bottom: 20px;
+        box-shadow: var(--shadow-sm);
+    }
+    .help-hero h1 {
+        margin: 0 0 6px; font-size: 30px; font-weight: 800;
+        color: var(--brown-d); letter-spacing: 2px;
+    }
+    .help-hero .hero-sub { margin: 0 0 18px; color: var(--muted); font-size: 14.5px; }
+    .hero-search { max-width: 520px; margin: 0 auto; position: relative; }
+    .hero-search input {
+        width: 100%; height: 44px; padding: 0 88px 0 18px;
+        border: 1px solid var(--line-d); border-radius: 24px;
+        background: #fffdf6; color: var(--ink); font-size: 15px; outline: none;
+        box-shadow: var(--shadow-sm); transition: border-color .2s, box-shadow .2s;
+    }
+    .hero-search input:focus { border-color: var(--brown-l); box-shadow: 0 0 0 3px rgba(var(--brown-rgb, 122, 92, 58), .12); }
+    .hero-search .kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+    .help-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .help-count { white-space: nowrap; font-size: 12px; color: var(--muted); }
+    .help-hint { width: 100%; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .help-sub { margin: 14px 0 6px; font-weight: 700; color: var(--brown); }
+    /* 特异性须压过 .help-sec li 的 var(--ink) 与 .help-sec li b 的 var(--brown-d)
+       （深主题下均为浅字）：warn 框底写死浅色，文字必须恒深红 */
+    .help-sec ul li.help-warn, .help-sec ul li.help-warn b {
+        display: block; color: #b04a2f; background: #fbf0ea; border: 1px dashed #d9a58f;
+        border-radius: 6px; padding: 6px 10px; margin-top: 6px;
+    }
+
+    /* ---- 功能卡片增强件：步骤条 / 图示占位 / 提示条 / 行动按钮 ---- */
+    .steps { display: flex; gap: 12px; margin: 14px 0; flex-wrap: wrap; }
+    .step {
+        flex: 1; min-width: 130px; text-align: center; padding: 14px 10px;
+        background: var(--paper2); border: 1px solid var(--line); border-radius: 10px;
+        position: relative;
+    }
+    .step:not(:last-child)::after {
+        content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%);
+        color: var(--line-d); font-size: 14px; z-index: 1;
+    }
+    .step .num {
+        width: 26px; height: 26px; border-radius: 50%; background: var(--brown); color: #fffdf6;
+        display: grid; place-items: center; font-size: 12px; font-weight: 700; margin: 0 auto 8px;
+    }
+    .step .ttl { font-size: 13px; font-weight: 600; color: var(--brown-d); margin-bottom: 4px; }
+    .step .desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .figure {
+        background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+        box-shadow: var(--shadow-sm);
+        aspect-ratio: 16 / 7; margin: 14px 0; padding: 8px 10px; overflow: hidden;
+    }
+    .figure svg { width: 100%; height: 100%; display: block; }
+    /* 示意图配色：全部走主题变量（深浅主题自适应），语义色用固定值 */
+    .fg-panel { fill: var(--paper2); stroke: var(--line); }
+    .fg-card  { fill: var(--paper); stroke: var(--line); }
+    .fg-cover { fill: var(--paper2); }
+    .fg-stroke { stroke: var(--line-d); fill: none; }
+    .fg-ph    { fill: var(--line-d); opacity: .55; }
+    .fg-acc   { fill: var(--brown); }
+    .fg-band  { stroke: var(--gold, #b98a3e); fill: none; opacity: .5; }
+    .fg-heat1 { fill: rgba(185, 138, 62, .72); }
+    .fg-heat2 { fill: rgba(185, 138, 62, .45); }
+    .fg-heat3 { fill: rgba(185, 138, 62, .22); }
+    .fg-txt   { fill: var(--ink); }
+    .fg-brown { fill: var(--brown-d); font-weight: 700; }
+    .fg-muted { fill: var(--muted); }
+    .fg-inv   { fill: #fffdf6; }
+    .fg-dot-g { fill: #3d8b5e; }
+    .fg-dot-n { fill: #8a8a8a; }
+    .tip {
+        border-left: 4px solid var(--gold); background: rgba(185, 138, 62, .08);
+        padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 13px;
+        color: var(--brown-d); margin: 12px 0; line-height: 1.7;
+    }
+    .action-row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .act-btn {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 8px 18px; border-radius: 8px;
+        background: var(--brown); color: #fffdf6; text-decoration: none;
+        font-size: 13.5px; font-weight: 600; transition: background .15s, transform .15s;
+    }
+    .act-btn:hover { background: var(--brown-d); transform: translateY(-1px); }
+
+    /* ---- 左右两栏：目录 + 正文 ---- */
+    .help-body { display: flex; gap: 20px; align-items: flex-start; }
+
+    /* 目录卡片式（左侧固定 / sticky） */
+    .help-toc {
+        width: 232px; flex-shrink: 0; position: sticky; top: 76px;
+        max-height: calc(100vh - 100px); overflow-y: auto;
+        background: var(--paper); border: 1px solid var(--line);
+        border-radius: 8px; box-shadow: var(--shadow-sm); padding: 12px 10px 14px;
+    }
+    .toc-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0 6px 8px; border-bottom: 1px dashed var(--line); margin-bottom: 8px;
+    }
+    .toc-title { font-weight: 700; color: var(--brown-d); font-size: 14px; letter-spacing: 2px; }
+    #toc-list { display: flex; flex-direction: column; gap: 2px; }
+    #toc-list a {
+        display: block; padding: 6px 12px; border-radius: 6px;
+        color: var(--brown); font-size: 13.5px; line-height: 1.5;
+        border-left: 3px solid transparent; transition: all .15s;
+    }
+    #toc-list a:hover { background: var(--paper2); color: var(--brown-d); }
+    #toc-list a.active {
+        background: var(--paper2); color: var(--brown-d);
+        font-weight: 700; border-left-color: var(--gold);
+    }
+    /* 目录整侧折叠状态 */
+    .help-toc.collapsed { width: auto; }
+    .help-toc.collapsed #toc-list { display: none; }
+
+    /* ---- 分组折叠目录（按 data-group 生成分组树） ---- */
+    .toc-group { margin-bottom: 4px; }
+    .toc-ghead {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 7px 10px; border-radius: 6px; cursor: pointer; user-select: none;
+        font-size: 12.5px; font-weight: 700; color: var(--muted);
+        letter-spacing: 1px; transition: background .15s, color .15s;
+    }
+    .toc-ghead:hover { background: var(--paper2); color: var(--brown-d); }
+    .toc-ghead .arrow { font-size: 10px; transition: transform .2s; }
+    .toc-group.open .toc-ghead { color: var(--brown); }
+    .toc-group.open .toc-ghead .arrow { transform: rotate(90deg); }
+    .toc-gitems { display: none; flex-direction: column; gap: 2px; padding: 2px 0 4px; }
+    .toc-group.open .toc-gitems { display: flex; }
+
+    /* ---- 正文 ---- */
+    .help-main { flex: 1; min-width: 0; }
+    .help-sec {
+        background: var(--paper); border: 1px solid var(--line);
+        border-radius: 8px; box-shadow: var(--shadow-sm);
+        padding: 22px 26px; margin-bottom: 18px;
+    }
+    .help-h2 {
+        font-size: 19px; font-weight: 700; color: var(--brown-d);
+        margin: 0 0 6px; padding-bottom: 10px; border-bottom: 1px dashed var(--line-d);
+        letter-spacing: 1px;
+    }
+    .help-sec h3 {
+        /* 用 --brown-d：护眼下 3.68:1 不达 4.5；深主题下 --brown-d 本就是浅色（5+:1）不受影响 */
+        font-size: 15px; font-weight: 700; color: var(--brown-d);
+        margin: 18px 0 8px;
+    }
+    .help-sec p { margin: 8px 0; line-height: 1.85; font-size: 14px; color: var(--ink, #4d3f2e); }
+    .help-sec ul { margin: 8px 0 12px; padding-left: 20px; }
+    .help-sec li { line-height: 1.9; font-size: 14px; color: var(--ink, #4d3f2e); margin-bottom: 4px; }
+    .help-sec li b { color: var(--brown-d); }
+    .help-note {
+        font-size: 12.5px; color: var(--ink); background: var(--paper2);
+        border-left: 3px solid var(--gold); border-radius: 4px;
+        padding: 8px 12px; margin: 10px 0;
+    }
+
+    /* 搜索命中的高亮标记 */
+    mark {
+        background: #f5d98a; color: #3d2c12; border-radius: 3px; padding: 0 2px;
+    }
+
+    /* 快捷键表 */
+    .kbd {
+        display: inline-block; padding: 1px 8px; border: 1px solid var(--line-d);
+        border-radius: 4px; background: #fffdf6; font-family: ui-monospace, Consolas, monospace;
+        font-size: 12.5px; color: var(--brown-d); box-shadow: 0 1px 0 rgba(0,0,0,.12);
+    }
+
+    /* 剧透示例容器 */
+    .spoiler-demo {
+        background: #fffdf6; border: 1px solid var(--line); border-radius: 8px;
+        padding: 14px 16px; line-height: 1.9; font-size: 14px; color: #4d3f2e;
+    }
+
+    /* FAQ 折叠条目 */
+    details.help-faq {
+        border: 1px solid var(--line); border-radius: 7px;
+        background: #fffdf6; margin-bottom: 8px; overflow: hidden;
+    }
+    details.help-faq summary {
+        cursor: pointer; padding: 11px 14px; font-weight: 600; color: var(--brown-d);
+        background: var(--paper2); list-style: none; font-size: 14px; user-select: none;
+    }
+    details.help-faq summary::before {
+        content: "▸ "; color: var(--gold); font-weight: 700;
+    }
+    details.help-faq[open] summary::before { content: "▾ "; }
+    details.help-faq .faq-a { padding: 11px 14px; font-size: 13.5px; line-height: 1.9; color: #4d3f2e; }
+    details.help-faq .faq-a code {
+        background: var(--paper2); padding: 0 5px; border-radius: 3px;
+        font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--brown-d);
+    }
+
+    /* ---- 移动端：目录切换为顶部横幅 ---- */
+    @media (max-width: 860px) {
+        .help-body { flex-direction: column; }
+        .help-toc { width: 100%; position: static; max-height: none; }
+        .help-toc.collapsed #toc-list { display: flex; }
+        #toc-list { flex-direction: row; flex-wrap: wrap; }
+        #toc-list a { padding: 5px 10px; font-size: 12.5px; }
+        .help-sec { padding: 18px 16px; }
+    }
+
+    /* ---- 打印：隐藏目录/搜索/按钮，只打印正文 ---- */
+    @media print {
+        .help-toc, .help-topbar, .no-print { display: none !important; }
+        .help-body { display: block; }
+        .help-sec { box-shadow: none; border: none; padding: 0 0 14px; page-break-inside: avoid; }
+        .help-sec.hidden { display: block !important; }
+        mark { background: none; color: var(--ink); font-weight: 700; padding: 0; }
+        .spoiler-blur { filter: none; background: none; }
+        .spoiler-blur::after { display: none; }
+        details.help-faq { border: none; }
+        details.help-faq summary { background: none; }
+    }
+</style>
+
+<div class="page-wrap">
+
+    <!-- ================= 帮助中心 Hero：标题 + 居中搜索 + 快捷入口 ================= -->
+    <section class="help-hero no-print">
+        <h1>帮助中心</h1>
+        <p class="hero-sub">快速找到你想了解的功能，复杂操作跟着步骤走</p>
+        <div class="hero-search">
+            <input id="help-search" type="search"
+                   placeholder="搜索帮助内容，如：批量、关系图、回收站…" autocomplete="off">
+            <span class="kbd">Ctrl+F</span>
+        </div>
+        <div class="help-actions">
+            <span id="help-count" class="help-count"></span>
+            <button id="btn-onboarding" class="btn btn-outline btn-sm" title="重新打开分步新手向导">▶ 重新打开新手向导</button>
+            <button id="btn-guide-center" class="btn btn-outline btn-sm" title="查看全部模块教程">🗺 全部教程</button>
+            <button id="btn-print" class="btn btn-sm" title="打印帮助文档">🖨 打印帮助文档</button>
+        </div>
+    </section>
+
+    <div class="help-body">
+
+        <!-- ================= 左侧目录（卡片式，可整侧折叠/展开） ================= -->
+        <aside id="help-toc" class="help-toc no-print">
+            <div class="toc-head">
+                <span class="toc-title">目录</span>
+                <button id="toc-toggle" class="btn btn-xs btn-outline" title="折叠 / 展开目录">收起</button>
+            </div>
+            <nav id="toc-list"></nav>
+        </aside>
+
+        <!-- ================= 正文内容 ================= -->
+        <div class="help-main">
+
+            <!-- 01 · 角色档案 -->
+            <section class="help-sec" id="h-chars" data-group="角色档案" data-sec-title="角色档案">
+                <h2 class="help-h2">01 · 角色档案</h2>
+                <p>首页以「画廊」方式陈列所有角色档案卡片，每张卡片展示封面图、姓名、简介、存活状态与标签，是整套系统的核心浏览区。</p>
+                <h3>画廊五种视图</h3>
+                <div class="figure" role="img" aria-label="画廊视图示意图：顶部工具栏为搜索框与视图切换按钮（网格 / 列表 / 瀑布 / 分组 / 横廊）与批量选择，下方为网格视图的角色卡片（竖版封面、名称与存在状态徽章）">
+                <svg viewBox="0 0 800 350" preserveAspectRatio="xMidYMid meet">
+                    <rect class="fg-panel" x="8" y="8" width="784" height="42" rx="8"/>
+                    <rect class="fg-card" x="24" y="16" width="170" height="26" rx="6"/>
+                    <text class="fg-muted" x="36" y="33" font-size="11.5">🔍 搜索角色…</text>
+                    <rect class="fg-card" x="202" y="16" width="60" height="26" rx="6"/>
+                    <text class="fg-txt" x="232" y="33" font-size="11.5" text-anchor="middle">筛选 ▾</text>
+                    <text class="fg-muted" x="298" y="33" font-size="11.5">视图</text>
+                    <rect class="fg-acc" x="328" y="16" width="64" height="26" rx="6"/>
+                    <text class="fg-inv" x="360" y="33" font-size="11.5" text-anchor="middle">▦ 网格</text>
+                    <rect class="fg-card" x="398" y="16" width="64" height="26" rx="6"/>
+                    <text class="fg-txt" x="430" y="33" font-size="11.5" text-anchor="middle">☷ 列表</text>
+                    <rect class="fg-card" x="468" y="16" width="64" height="26" rx="6"/>
+                    <text class="fg-txt" x="500" y="33" font-size="11.5" text-anchor="middle">▥ 瀑布</text>
+                    <rect class="fg-card" x="538" y="16" width="64" height="26" rx="6"/>
+                    <text class="fg-txt" x="570" y="33" font-size="11.5" text-anchor="middle">▤ 分组</text>
+                    <rect class="fg-card" x="608" y="16" width="64" height="26" rx="6"/>
+                    <text class="fg-txt" x="640" y="33" font-size="11.5" text-anchor="middle">⇆ 横廊</text>
+                    <rect class="fg-card" x="684" y="16" width="94" height="26" rx="6"/>
+                    <text class="fg-txt" x="731" y="33" font-size="11.5" text-anchor="middle">▣ 批量选择</text>
+                    <g>
+                        <rect class="fg-card" x="32" y="60" width="160" height="232" rx="8"/>
+                        <rect class="fg-cover" x="32" y="60" width="160" height="180" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="112" cy="134" r="12"/><path class="fg-ph" d="M94 224 Q112 200 130 224 Z"/>
+                        <text class="fg-brown" x="112" y="264" font-size="13" text-anchor="middle">角色1</text>
+                        <rect class="fg-heat3" x="85" y="272" width="54" height="16" rx="8"/>
+                        <circle class="fg-dot-g" cx="97" cy="280" r="3"/><text class="fg-brown" x="105" y="284" font-size="10.5">存活</text>
+                    </g>
+                    <g>
+                        <rect class="fg-card" x="224" y="60" width="160" height="232" rx="8"/>
+                        <rect class="fg-cover" x="224" y="60" width="160" height="180" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="304" cy="134" r="12"/><path class="fg-ph" d="M286 224 Q304 200 322 224 Z"/>
+                        <text class="fg-brown" x="304" y="264" font-size="13" text-anchor="middle">角色2</text>
+                        <rect class="fg-cover" x="277" y="272" width="54" height="16" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-dot-n" cx="289" cy="280" r="3"/><text class="fg-muted" x="297" y="284" font-size="10.5">死亡</text>
+                    </g>
+                    <g>
+                        <rect class="fg-card" x="416" y="60" width="160" height="232" rx="8"/>
+                        <rect class="fg-cover" x="416" y="60" width="160" height="180" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="496" cy="134" r="12"/><path class="fg-ph" d="M478 224 Q496 200 514 224 Z"/>
+                        <text class="fg-brown" x="496" y="264" font-size="13" text-anchor="middle">角色3</text>
+                        <rect class="fg-heat3" x="469" y="272" width="54" height="16" rx="8"/>
+                        <circle class="fg-dot-g" cx="481" cy="280" r="3"/><text class="fg-brown" x="489" y="284" font-size="10.5">存活</text>
+                    </g>
+                    <g>
+                        <rect class="fg-card" x="608" y="60" width="160" height="232" rx="8"/>
+                        <rect class="fg-cover" x="608" y="60" width="160" height="180" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="688" cy="134" r="12"/><path class="fg-ph" d="M670 224 Q688 200 706 224 Z"/>
+                        <text class="fg-brown" x="688" y="264" font-size="13" text-anchor="middle">角色2</text>
+                        <rect class="fg-cover" x="661" y="272" width="54" height="16" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-dot-n" cx="673" cy="280" r="3"/><text class="fg-muted" x="681" y="284" font-size="10.5">失踪</text>
+                    </g>
+                    <text class="fg-muted" x="400" y="336" font-size="11" text-anchor="middle">切换按钮只改变陈列方式，同一份档案数据在五种视图间共享；卡片下方为名称与存在状态徽章</text>
+                </svg>
+                </div>
+                <ul>
+                    <li><b>网格视图</b>：规则排列，封面统一比例，适合快速浏览。</li>
+                    <li><b>列表视图</b>：卡片横向展示，左侧小图 + 右侧文字，信息密度更高。</li>
+                    <li><b>瀑布流视图</b>：按封面原始比例错落排布，适合大量立绘观感。</li>
+                    <li><b>⇆ 横廊视图</b>：宽幅横向滑动的画廊长廊，适合大图沉浸式逐个欣赏立绘（工具栏「⇆横廊」切换）。</li>
+                    <li><b>▤ 分组视图</b>（按故事分组堆叠展示）：以<b>故事分组</b>为一级展示单元，每张堆叠封面卡片代表一个分组（底图为<b>最新加入该分组的角色立绘</b>，叠加分组名称与成员数遮罩文字）；没有归属任何分组的角色自动收纳进【未分配故事分组】。点击分组封面进入该分组角色画廊，支持返回分组总览；顶部搜索 / 标签 / 状态筛选在一级页生效（仅保留含匹配角色的分组），进入分组后筛选条件同步保留。角色可同时归属多个分组（多对多），同一角色会出现在每个所属分组中。编辑模式下：<b>不同分组可拖拽排序</b>（【未分配故事分组】固定居末不可拖动）；进入分组后，其中的角色卡片可<b>组内拖拽排序</b>（仅影响该分组内的展示顺序，不影响首页全局顺序）；每个分组封面右上角提供<b>🖼 封面</b>按钮，可<b>选择组内角色立绘</b>、<b>上传自定义图片</b>或<b>恢复自动封面</b>作为该分组封面。</li>
+                </ul>
+                <h3>筛选与搜索</h3>
+                <ul>
+                    <li>顶部<b>搜索框</b>输入关键词，按姓名、简介、别名等字段即时过滤。</li>
+                    <li><b>筛选面板</b>可按标签、分组、状态组合筛选；点击标签也可快速筛选。</li>
+                </ul>
+                <h3>查看与编辑</h3>
+                <ul>
+                    <li><b>点击卡片</b>打开详情，查看全部资料与图集；进入<b>编辑模式</b>后可打开<b>编辑弹窗</b>修改。</li>
+                    <li>编辑弹窗内可设置<b>置顶</b>，置顶角色会排在画廊最前（多置顶按最近设置顺序排列）。</li>
+                </ul>
+                <h3>图集（多子图集管理）</h3>
+                <ul>
+                    <li><b>多子图集结构</b>：一个角色可创建 0 个、1 个或多个独立<b>子图集</b>；每个子图集存放若干图片，每张图片可单独设置<b>图注</b>；子图集支持自定义<b>名称</b>与<b>备注说明</b>（备注最多 500 字、选填，输入框实时显示剩余字数，超限无法提交）。</li>
+                    <li><b>子图集管理（编辑模式）</b>：编辑弹窗【图集】栏目内可<b>＋ 新建子图集</b>（名称不能为空）、随时<b>重命名</b>、<b>删除</b>（二次确认，图集内图片一并移入图集回收站）、<b>拖拽排序</b>（保存后详情页与首页卡片预览顺序同步更新）；<b>🗑 图集回收站</b>可逐项恢复或彻底删除（彻底删除会同时清除磁盘文件）。</li>
+                    <li><b>图集内图片</b>：上传多张图片、单张图注、左右滑动 / 放大预览、增删与<b>图内拖拽排序</b>等原有功能全部保留，预览动画与淡入切换不变，原有图片操作习惯无需改变。</li>
+                    <li><b>图片点击放大</b>：详情抽屉内所有图片均可点击查看——顶部封面立绘与图集大图点击后打开全屏预览（保持原图清晰度，右上角 ✕ 关闭，也可点空白处或按 Esc；多图时支持 ←/→ 连续翻页查看细节）。</li>
+                    <li><b>详情页展示</b>：图集区先展示子图集标签（按自定义排序排列，图集多时可横向滚动），点击标签切换对应图集的图片轮播，选中图集下方显示其备注文字；空图集显示「该图集尚未上传图片」提示。</li>
+                    <li><b>封面</b>：首页角色卡片默认展示<b>第一个子图集的首张封面图</b>；删除封面图后自动回退为排序最前子图集的首张图片。</li>
+                    <li><b>权限与配套</b>：浏览模式只读（仅可切换子图集、看图、查看备注与图注）；编辑图集名称、备注、图片会自动保存草稿并生成角色版本快照；PDF / 长图导出依次包含全部子图集标题、图集备注、图集内图片与图注；整体备份与角色数据包完整导出多子图集整套结构。</li>
+                </ul>
+                <h3>结构化属性（编辑）</h3>
+                <ul>
+                    <li><b>属性条目</b>：编辑弹窗【属性】栏目支持逐条增删与<b>拖拽排序</b>，空状态有示例行引导；每条为「属性名 + 属性值」形式（如 身高 / 170cm）。</li>
+                    <li><b>快捷预设</b>：提供一键<b>快捷预设填充</b>，按角色类型快速生成常用属性行，再逐项修改即可。</li>
+                    <li><b>参与统计</b>：属性完整度计入详情抽屉「📊 完成度」七维雷达的「属性」维度，缺失时可在雷达图一键去补充。</li>
+                </ul>
+                <h3>角色多状态分支（时间线 / 平行世界变体）</h3>
+                <ul>
+                    <li><b>概念</b>：单个角色主档案下可创建多套<b>完全独立</b>的「角色状态」（如少年时期 / 成年 / 黑化结局 / 平行世界A线…）。每套状态是一份完整独立的角色快照：角色本体 ID 不变，但每套状态的所有附属配置与外部绑定<b>互相完全隔离、互不继承</b>，状态之间没有联动同步机制。</li>
+                    <li><b>每套状态独立的数据</b>：基础档案属性（性格 / 身高 / 背景 / 富文本人设）、标签集合与故事分组归属、角色故事全部分支（正文与富文本样式）、整套多子图集（子图集 / 备注 / 图片 / 图注）、存活状态标记、人际关系（双向 / 单向好感度、连线颜色）、归纳合集归属、各故事合集内的出场身份（主角 / 配角 / 路过 / 无设定）——全部按状态分别维护，切换状态时整体切换。</li>
+                    <li><b>默认展示状态</b>：可自定义设置其中一个状态为<b>默认状态</b>；首页卡片、初次打开角色详情、今日抽取与各类视图均默认加载该状态；详情内可自由切换查看其他状态（带淡入过渡动画）。</li>
+                    <li><b>编辑操作（仅编辑模式）</b>：编辑弹窗【角色状态管理】区块支持<b>新增状态</b>（自定义名称）、<b>复制状态</b>（以现有状态为模板克隆再改）、<b>删除状态</b>（二次确认；<b>默认状态禁止直接删除</b>，需先指定其他状态为默认）与<b>设置默认状态</b>；编辑时顶部有提示条明确「当前正在编辑『XX』状态，修改不会同步至角色其他状态」。<b>历史版本快照</b>按「角色-状态」粒度保存，草稿也按状态分别缓存，回滚只作用于当前状态。</li>
+                    <li><b>存量兼容</b>：老角色自动生成唯一一套初始默认状态，原有全部数据自动迁入，无需手动迁移；状态只是角色内部变体分支，不会生成新角色主条目，角色总列表数量保持不变。删除状态属于角色内部操作，不入回收站；只有整体删除角色档案才走回收站。</li>
+                </ul>
+            </section>
+
+            <!-- 02 · 角色故事 -->
+            <section class="help-sec" id="h-story" data-group="角色档案" data-sec-title="角色故事分支">
+                <h2 class="help-h2">02 · 角色故事（多分支管理）</h2>
+                <p>角色故事不再是一整块文本，而是拆分为多个独立的<b>故事分支条目</b>，适合分别记录主线、支线、不同世界观（AU）等剧情设定。</p>
+                <ul>
+                    <li><b>分支结构</b>：每个分支包含<b>分支标题</b>（可留空）与<b>正文</b>；正文沿用富文本编辑器，支持加粗、斜体、分段换行与剧透标记。</li>
+                    <li><b>编辑器三态（默认分屏）</b>：工具栏右上角可在「编辑 / 分屏 / 预览」间切换——<b>分屏</b>左边写源码、右边实时渲染效果（输入约 0.25 秒后同步），<b>编辑</b>为纯源码，<b>预览</b>为整版效果；偏好自动记忆，多个分支行联动切换。首次使用会有一次性用法提示。</li>
+                    <li><b>富文本美化</b>：编辑器工具条新增【A 字体颜色】与【Aa 字号大小】——颜色提供常用色板 + 拾色器自定义（任意选中文字单独上色，也可一键取消恢复黑色）；字号提供 小12 / 默认14.5 / 中17 / 大20 / 超大24（px）五档（恢复默认字号即移除字号标记）。颜色与字号可与加粗、斜体、剧透任意叠加，不同段落 / 文字可各自独立；改动实时进入自动草稿、每次保存留存版本快照，历史回滚 / 回收站恢复 / 打包备份均完整保留样式。</li>
+                    <li><b>编辑能力</b>：编辑弹窗【角色故事】栏目可新增、删除分支，修改标题与正文；拖拽 ⠿ 手柄可自由调整分支前后顺序，保存后首页详情与沉浸阅读均按此顺序展示。</li>
+                    <li><b>详情展示</b>：详情页与沉浸阅读按设定顺序依次展示各分支「标题 + 正文」；单个分支内容过长时自动折叠，可一键展开 / 收起。</li>
+                    <li><b>草稿与版本快照</b>：编辑分支时自动保存草稿；每次保存后，每个分支单独生成<b>独立版本快照</b>（分支行内的「🕘 历史」按钮），可查看、对比与一键回滚该分支历史。删除分支时其历史快照一并清理；回收站删除角色时所有故事分支随档案一并归档。</li>
+                    <li><b>导入导出</b>：角色数据包导出与整库备份均完整包含全部分支的标题与正文；档案书 / 长图导出包含「全部故事分支」模块。</li>
+                </ul>
+            </section>
+
+            <!-- 03 · 标签与分组 -->
+            <section class="help-sec" id="h-tags" data-group="角色档案" data-sec-title="标签与分组">
+                <h2 class="help-h2">03 · 标签与分组</h2>
+                <p>标签与分组用于给角色归类打标，两者均为<b>多对多</b>关系——一个角色可同时挂多个标签、属于多个分组。</p>
+                <ul>
+                    <li><b>标签</b>：轻量关键词（如「主角」「金发」「异能」），用于横向标记特征。</li>
+                    <li><b>分组</b>：层级更明确的归类（如「主角团」「反派阵营」「已退场」），便于整体筛选。</li>
+                    <li><b>角色编辑弹窗内的勾选</b>：弹窗列出系统<b>全部标签 / 分组</b>，勾选 = 该角色拥有、取消勾选 = 仅解除<b>当前角色</b>的关联。<b>这里只修改角色与标签 / 分组的对应关系（多对多中间表）</b>，不会删除标签或分组实体，其他挂同标签 / 同分组的角色完全不受影响。</li>
+                    <li><b>标签管理</b>：可在编辑弹窗或首页「管理」新建标签；重命名 / 删除统一在首页筛选面板的「管理」入口操作（编辑弹窗内不提供删除实体功能，避免误删公共标签）；标签颜色可自定义；删除某标签时会更新所有含该标签的角色信息，删除分组不影响角色本体。</li>
+                    <li><b>删除实体后的影响</b>：删除分组仅移除分组本身，不会删除任何角色。</li>
+                    <li><b>筛选管理</b>：点击标签或分组即按该项过滤画廊，再次点击取消。</li>
+                    <li><b>排序切换</b>：「管理」面板支持<b>拼音首字母 / 使用量</b>（被多少个角色引用，数量从高到低）两种排序自由切换，上次选择会保存在本机浏览器，下次自动沿用。</li>
+                    <li><b>折叠与搜索</b>：标签 / 分组条目超过 20 条时默认折叠，点「展开全部列表」查看完整清单、可再次收起；面板顶部提供<b>搜索框</b>，输入文字即时检索名称。</li>
+                    <li><b>编辑弹窗内已选前置与排序</b>：角色编辑弹窗中<b>已勾选</b>的标签 / 分组自动排在未勾选项之前（选中项有明显高亮样式）；拖动已选项可调整其展示顺序（保存后按此顺序在角色详情、卡片徽标等处展示），拖动仅改顺序、不改关联关系。</li>
+                </ul>
+            </section>
+
+            <!-- 04 · 沉浸阅读 -->
+            <section class="help-sec" id="h-immersive" data-group="角色档案" data-sec-title="沉浸阅读">
+                <h2 class="help-h2">04 · 沉浸阅读</h2>
+                <p>沉浸阅读模式隐藏 UI，只保留文字与图片，适合专注阅读长篇人设。</p>
+                <ul>
+                    <li><b>进入</b>：角色详情底部点「📖 沉浸阅读」。</li>
+                    <li><b>翻页 ← / →</b>：在沉浸模式下左右方向键切换章节或图片。</li>
+                    <li><b>退出 Esc</b>：按 Esc 退出沉浸阅读，返回普通详情视图。</li>
+                </ul>
+            </section>
+
+            <!-- 05 · 剧透模式 -->
+            <section class="help-sec" id="h-spoiler" data-group="角色档案" data-sec-title="剧透模式">
+                <h2 class="help-h2">05 · 剧透模式</h2>
+                <p>在正文中使用 <code>[spoiler]…[/spoiler]</code> 标记可把敏感内容包装为剧透块，默认模糊遮挡，点击该块可单独查看。</p>
+                <p>全局剧透开关位于<b>顶部导航栏右侧</b>（「剧透：默认遮挡 / 全部显示」按钮），点击可切换所有剧透块是否同时显示，状态会被记住。</p>
+                <h3>可交互示例</h3>
+                <div class="spoiler-demo" id="spoiler-demo"
+                     data-raw="这段文字里藏着剧透：她其实是[spoiler]幕后大反派的亲生女儿[/spoiler]，这一真相要到第三章才会揭晓。"></div>
+                <p class="help-note">试试点击上方被遮挡的文字，或切换页面右上角的全局剧透开关，观察遮挡效果的联动变化。</p>
+            </section>
+
+            <!-- 06 · 草稿与撤销 -->
+            <section class="help-sec" id="h-draft" data-group="角色档案" data-sec-title="草稿与撤销">
+                <h2 class="help-h2">06 · 草稿与撤销</h2>
+                <p>编辑弹窗提供自动保存与撤销能力，防止误操作丢失已写内容。</p>
+                <ul>
+                    <li><b>自动保存草稿</b>：编辑过程中系统自动保存草稿，异常关闭后再次打开可恢复；角色故事的各个故事分支同样纳入草稿保护。</li>
+                    <li><b>三选一确认</b>：同一角色存在草稿、存档与当前内容冲突时，会弹出「覆盖 / 合并 / 取消」三选一确认。</li>
+                    <li><b>富文本 Ctrl+Z</b>：富文本编辑框支持撤销上一步输入（系统级撤销，非浏览器默认行为）。</li>
+                </ul>
+            </section>
+
+            <!-- 07 · 批量操作 -->
+            <section class="help-sec" id="h-batch" data-group="角色档案" data-sec-title="批量操作">
+                <h2 class="help-h2">07 · 批量操作</h2>
+                <p>首页进入<b>批量选择</b>模式后，可勾选多个角色并统一应用操作，大幅提升整理效率。</p>
+                <div class="steps">
+                    <div class="step"><div class="num">1</div><div class="ttl">开启批量</div><div class="desc">点工具栏「批量选择」</div></div>
+                    <div class="step"><div class="num">2</div><div class="ttl">勾选角色</div><div class="desc">在卡片上点击复选框</div></div>
+                    <div class="step"><div class="num">3</div><div class="ttl">底部操作条</div><div class="desc">选择要执行的动作</div></div>
+                    <div class="step"><div class="num">4</div><div class="ttl">确认执行</div><div class="desc">二次确认后生效</div></div>
+                </div>
+                <div class="figure" role="img" aria-label="批量模式示意图：工具栏下方出现批量操作条（已选中角色数与批量按钮组），卡片右上角出现复选框，选中卡片金色描边">
+                <svg viewBox="0 0 800 350" preserveAspectRatio="xMidYMid meet">
+                    <rect class="fg-panel" x="8" y="8" width="784" height="42" rx="8"/>
+                    <text class="fg-muted" x="24" y="33" font-size="11.5">操作</text>
+                    <rect class="fg-acc" x="56" y="16" width="94" height="26" rx="6"/>
+                    <text class="fg-inv" x="103" y="33" font-size="11.5" text-anchor="middle">▣ 批量选择</text>
+                    <rect class="fg-card" x="158" y="16" width="88" height="26" rx="6"/>
+                    <text class="fg-txt" x="202" y="33" font-size="11.5" text-anchor="middle">＋ 新建角色</text>
+                    <rect class="fg-card" x="254" y="16" width="88" height="26" rx="6"/>
+                    <text class="fg-txt" x="298" y="33" font-size="11.5" text-anchor="middle">⚖ 角色对比</text>
+                    <text class="fg-muted" x="776" y="33" font-size="10.5" text-anchor="end">批量按钮位于「操作」组 · 编辑模式专属</text>
+                    <rect class="fg-cover" x="8" y="58" width="784" height="66" rx="8" style="stroke:var(--line-d);stroke-dasharray:5 3"/>
+                    <text class="fg-brown" x="24" y="80" font-size="12">已选中 <tspan font-size="14">2</tspan> 名角色</text>
+                    <rect class="fg-card" x="150" y="69" width="42" height="20" rx="5"/>
+                    <text class="fg-txt" x="171" y="83" font-size="10.5" text-anchor="middle">全选</text>
+                    <rect class="fg-card" x="196" y="69" width="42" height="20" rx="5"/>
+                    <text class="fg-txt" x="217" y="83" font-size="10.5" text-anchor="middle">反选</text>
+                    <rect class="fg-card" x="242" y="69" width="42" height="20" rx="5"/>
+                    <text class="fg-txt" x="263" y="83" font-size="10.5" text-anchor="middle">清空</text>
+                    <rect class="fg-card" x="288" y="69" width="92" height="20" rx="5"/>
+                    <text class="fg-txt" x="334" y="83" font-size="10.5" text-anchor="middle">🔍 按条件筛选</text>
+                    <rect class="fg-card" x="24" y="95" width="58" height="20" rx="5"/>
+                    <text class="fg-txt" x="53" y="109" font-size="10.5" text-anchor="middle">批量标签</text>
+                    <rect class="fg-card" x="86" y="95" width="58" height="20" rx="5"/>
+                    <text class="fg-txt" x="115" y="109" font-size="10.5" text-anchor="middle">批量分组</text>
+                    <rect class="fg-card" x="148" y="95" width="58" height="20" rx="5"/>
+                    <text class="fg-txt" x="177" y="109" font-size="10.5" text-anchor="middle">批量状态</text>
+                    <rect class="fg-card" x="210" y="95" width="58" height="20" rx="5"/>
+                    <text class="fg-txt" x="239" y="109" font-size="10.5" text-anchor="middle">批量置顶</text>
+                    <rect class="fg-acc" x="272" y="95" width="68" height="20" rx="5"/>
+                    <text class="fg-inv" x="306" y="109" font-size="10.5" text-anchor="middle">生成拼接图</text>
+                    <rect class="fg-card" x="344" y="95" width="68" height="20" rx="5"/>
+                    <text class="fg-txt" x="378" y="109" font-size="10.5" text-anchor="middle">导出角色包</text>
+                    <rect class="fg-acc" x="416" y="95" width="66" height="20" rx="5"/>
+                    <text class="fg-inv" x="449" y="109" font-size="10.5" text-anchor="middle">📚 集合书</text>
+                    <rect x="486" y="95" width="58" height="20" rx="5" style="fill:rgba(179,86,63,.1);stroke:rgba(179,86,63,.45)"/>
+                    <text x="515" y="109" font-size="10.5" text-anchor="middle" style="fill:#a34d33">批量删除</text>
+                    <rect class="fg-card" x="548" y="95" width="80" height="20" rx="5"/>
+                    <text class="fg-txt" x="588" y="109" font-size="10.5" text-anchor="middle">退出批量模式</text>
+                    <g>
+                        <rect class="fg-card" x="32" y="134" width="160" height="158" rx="8" style="stroke:var(--gold);stroke-width:2.5"/>
+                        <rect class="fg-cover" x="32" y="134" width="160" height="88" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="112" cy="172" r="11"/><path class="fg-ph" d="M96 216 Q112 196 128 216 Z"/>
+                        <rect class="fg-acc" x="166" y="144" width="16" height="16" rx="4"/>
+                        <text class="fg-inv" x="174" y="156.5" font-size="11.5" text-anchor="middle">✓</text>
+                        <text class="fg-brown" x="112" y="248" font-size="12.5" text-anchor="middle">角色1</text>
+                    </g>
+                    <g>
+                        <rect class="fg-card" x="224" y="134" width="160" height="158" rx="8"/>
+                        <rect class="fg-cover" x="224" y="134" width="160" height="88" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="304" cy="172" r="11"/><path class="fg-ph" d="M288 216 Q304 196 320 216 Z"/>
+                        <rect class="fg-card" x="358" y="144" width="16" height="16" rx="4" style="stroke:var(--line-d)"/>
+                        <text class="fg-brown" x="304" y="248" font-size="12.5" text-anchor="middle">角色2</text>
+                    </g>
+                    <g>
+                        <rect class="fg-card" x="416" y="134" width="160" height="158" rx="8" style="stroke:var(--gold);stroke-width:2.5"/>
+                        <rect class="fg-cover" x="416" y="134" width="160" height="88" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="496" cy="172" r="11"/><path class="fg-ph" d="M480 216 Q496 196 512 216 Z"/>
+                        <rect class="fg-acc" x="550" y="144" width="16" height="16" rx="4"/>
+                        <text class="fg-inv" x="558" y="156.5" font-size="11.5" text-anchor="middle">✓</text>
+                        <text class="fg-brown" x="496" y="248" font-size="12.5" text-anchor="middle">角色3</text>
+                    </g>
+                    <g>
+                        <rect class="fg-card" x="608" y="134" width="160" height="158" rx="8"/>
+                        <rect class="fg-cover" x="608" y="134" width="160" height="88" rx="8" style="stroke:var(--line)"/>
+                        <circle class="fg-ph" cx="688" cy="172" r="11"/><path class="fg-ph" d="M672 216 Q688 196 704 216 Z"/>
+                        <rect class="fg-card" x="742" y="144" width="16" height="16" rx="4" style="stroke:var(--line-d)"/>
+                        <text class="fg-brown" x="688" y="248" font-size="12.5" text-anchor="middle">角色2</text>
+                    </g>
+                    <text class="fg-muted" x="400" y="332" font-size="11" text-anchor="middle">批量操作条出现在工具栏下方；勾选框在卡片右上角，选中卡片金色描边；危险操作需二次确认</text>
+                </svg>
+                </div>
+                <ul>
+                    <li><b>批量拼接图</b>：把选中角色的立绘与名字按网格拼接为一张大图导出（一次最多 200 名，数量多时自动缩小单元格保持性能）。</li>
+                    <li><b>批量标签 / 分组</b>：给选中角色统一追加标签或分组。</li>
+                    <li><b>批量状态</b>：统一修改生存状态（存活 / 死亡 / 失踪 / 未知）。</li>
+                    <li><b>批量置顶</b>：一次性把选中角色设为置顶。</li>
+                    <li><b>批量删除</b>：删除选中角色（有二次确认，危险操作需谨慎）。</li>
+                </ul>
+                <div class="tip">⚠️ 批量删除会进入<b>回收站</b>，可随时恢复；「彻底删除」才会同步清除磁盘文件。</div>
+                <div class="action-row"><a class="act-btn" href="/">▶ 去首页试试批量操作</a></div>
+            </section>
+
+            <!-- 08 · 人物关系网络图 -->
+            <section class="help-sec" id="h-relations" data-group="关系与好感" data-sec-title="人物关系网络图">
+                <h2 class="help-h2">08 · 人物关系网络图</h2>
+                <p>「人物关系」页面用 <b>ECharts 力导向图</b>把角色与关系可视化成网络：节点是角色，连线是关系（由角色档案好感记录自动派生），连线颜色可自定义。</p>
+                <div class="steps">
+                    <div class="step"><div class="num">1</div><div class="ttl">进入关系页</div><div class="desc">顶部导航「人物关系」</div></div>
+                    <div class="step"><div class="num">2</div><div class="ttl">勾选角色</div><div class="desc">至少 2 个，生成选集子图</div></div>
+                    <div class="step"><div class="num">3</div><div class="ttl">调整布局</div><div class="desc">拖拽节点 / 滚轮缩放</div></div>
+                    <div class="step"><div class="num">4</div><div class="ttl">导出 PNG</div><div class="desc">按当前缩放分辨率导出</div></div>
+                </div>
+                <div class="figure" role="img" aria-label="人物关系网络图示意图：顶部为模式单选与工具按钮、缩放控件，中部为节点连线图谱，下方为关系列表（分组切换、排序与好感记录行）">
+                <svg viewBox="0 0 800 350" preserveAspectRatio="xMidYMid meet">
+                    <rect class="fg-panel" x="8" y="8" width="784" height="42" rx="8"/>
+                    <circle class="fg-acc" cx="40" cy="29" r="5"/>
+                    <text class="fg-txt" x="50" y="33" font-size="11.5">全部角色网络图</text>
+                    <circle class="fg-card" cx="172" cy="29" r="5" style="stroke:var(--line-d)"/>
+                    <text class="fg-txt" x="182" y="33" font-size="11.5">自定义选集</text>
+                    <rect class="fg-card" x="290" y="16" width="76" height="26" rx="6"/>
+                    <text class="fg-txt" x="328" y="33" font-size="11" text-anchor="middle">📚 分组图谱</text>
+                    <rect class="fg-card" x="372" y="16" width="56" height="26" rx="6"/>
+                    <text class="fg-txt" x="400" y="33" font-size="11" text-anchor="middle">🔗 链路</text>
+                    <rect class="fg-card" x="434" y="16" width="110" height="26" rx="6"/>
+                    <text class="fg-txt" x="489" y="33" font-size="11" text-anchor="middle">🎯 只看 TA 的关系</text>
+                    <rect class="fg-card" x="550" y="16" width="84" height="26" rx="6"/>
+                    <text class="fg-txt" x="592" y="33" font-size="11" text-anchor="middle">📥 导出 PNG</text>
+                    <rect class="fg-card" x="646" y="16" width="22" height="26" rx="6"/>
+                    <text class="fg-txt" x="657" y="33" font-size="12" text-anchor="middle">−</text>
+                    <rect class="fg-cover" x="674" y="27" width="48" height="6" rx="3"/>
+                    <circle class="fg-acc" cx="698" cy="30" r="5"/>
+                    <text class="fg-txt" x="730" y="33" font-size="10.5">100%</text>
+                    <rect class="fg-card" x="756" y="16" width="22" height="26" rx="6"/>
+                    <text class="fg-txt" x="767" y="33" font-size="12" text-anchor="middle">＋</text>
+                    <rect class="fg-card" x="8" y="58" width="784" height="168" rx="8"/>
+                    <line class="fg-stroke" x1="400" y1="105" x2="255" y2="185" stroke-width="2"/>
+                    <line class="fg-stroke" x1="400" y1="105" x2="545" y2="185" stroke-width="2"/>
+                    <line class="fg-stroke" x1="255" y1="185" x2="545" y2="185" stroke-width="2"/>
+                    <circle cx="400" cy="105" r="20" class="fg-panel" style="stroke:var(--brown);stroke-width:2"/>
+                    <text class="fg-brown" x="400" y="109.5" font-size="13" text-anchor="middle">1</text>
+                    <text class="fg-txt" x="400" y="143" font-size="11.5" text-anchor="middle">角色1</text>
+                    <circle cx="255" cy="185" r="20" class="fg-panel" style="stroke:var(--brown);stroke-width:2"/>
+                    <text class="fg-brown" x="255" y="189.5" font-size="13" text-anchor="middle">2</text>
+                    <text class="fg-txt" x="255" y="221" font-size="11.5" text-anchor="middle">角色2</text>
+                    <circle cx="545" cy="185" r="20" class="fg-panel" style="stroke:var(--brown);stroke-width:2"/>
+                    <text class="fg-brown" x="545" y="189.5" font-size="13" text-anchor="middle">3</text>
+                    <text class="fg-txt" x="545" y="221" font-size="11.5" text-anchor="middle">角色3</text>
+                    <text class="fg-muted" x="776" y="78" font-size="10.5" text-anchor="end">节点 = 角色 · 连线 = 关系（由好感记录自动派生）</text>
+                    <text class="fg-brown" x="8" y="266" font-size="12.5">关系列表</text>
+                    <rect class="fg-acc" x="372" y="252" width="52" height="20" rx="5"/>
+                    <text class="fg-inv" x="398" y="266" font-size="10" text-anchor="middle">不分组</text>
+                    <rect class="fg-card" x="428" y="252" width="52" height="20" rx="5"/>
+                    <text class="fg-txt" x="454" y="266" font-size="10" text-anchor="middle">按关系</text>
+                    <rect class="fg-card" x="484" y="252" width="72" height="20" rx="5"/>
+                    <text class="fg-txt" x="520" y="266" font-size="10" text-anchor="middle">按角色 A-Z</text>
+                    <rect class="fg-card" x="560" y="252" width="88" height="20" rx="5"/>
+                    <text class="fg-txt" x="604" y="266" font-size="10" text-anchor="middle">好感 高→低 ▾</text>
+                    <rect class="fg-card" x="656" y="250" width="120" height="24" rx="6"/>
+                    <text class="fg-txt" x="716" y="266" font-size="11" text-anchor="middle">＋ 添加好感记录</text>
+                    <rect class="fg-panel" x="8" y="282" width="784" height="38" rx="6"/>
+                    <circle class="fg-cover" cx="32" cy="301" r="10" style="stroke:var(--line-d)"/>
+                    <text class="fg-txt" x="50" y="305" font-size="11.5">角色1 → 角色2</text>
+                    <rect class="fg-heat3" x="170" y="293" width="44" height="16" rx="8"/>
+                    <text class="fg-brown" x="192" y="305" font-size="10" text-anchor="middle">亲密</text>
+                    <text class="fg-brown" x="776" y="306" font-size="13.5" text-anchor="end">90</text>
+                    <text class="fg-muted" x="400" y="340" font-size="11" text-anchor="middle">支持拖拽节点 / 滚轮缩放 / 导出 PNG；编辑模式下在关系列表中就地增删改关系</text>
+                </svg>
+                </div>
+                <ul>
+                    <li><b>节点</b>：代表角色，颜色环可按状态区分；<b>连线</b>代表角色间关系——关系由角色档案的<b>好感记录自动派生</b>（每条好感记录对应列表中的一行），历史手工建立的关系（如有）仍只读展示。</li>
+                    <li><b>编辑关系</b>：进入编辑模式后，在页面底部「关系列表」中对档案好感条目<b>就地新增、修改或删除</b>（【＋ 添加好感记录】或行内按钮），修改直接作用于角色档案数据。</li>
+                    <li><b>通用能力</b>：所有图谱均支持拖拽节点、缩放平移、悬浮查看关系备注，并可<b>导出 PNG 图片</b>（保持当前可见布局、节点缩略图、连线颜色与文字标注，档案袋纸色底）。</li>
+                    <li><b>页内锚点</b>：页面顶部提供「🕸 网络图 / 🔗 关系列表」两个锚点按钮，长列表下可一键跳转，不用手动滚动。</li>
+                    <li><b>链路与对比</b>：两角色最短关系链查询（🔗 链路）、多状态演变对比（⇄）。</li>
+                </ul>
+
+                <p class="help-sub">▍关系列表分组与排序</p>
+                <ul>
+                    <li>「关系列表」标题右侧提供<b>分组分段按钮</b>（三种分组方式常显可见，点击即切换）：<b>不分组</b>（按角色对平铺）/ <b>按关系</b>（按恋人、家人等关系类型折叠分组）/ <b>按角色 A-Z</b>（按角色配对字母序分组）；分组选择会<b>保存在本机浏览器</b>，下次进入自动恢复。</li>
+                    <li>旁边还有排序下拉：<b>默认排序</b>（按角色对平铺）/ <b>好感 高→低</b> / <b>好感 低→高</b>；排序只影响「🔗 档案好感」派生条目的展示顺序，手工存量关系始终在前。</li>
+                    <li>排序生效时每条好感记录前会显示<b>名次序号徽章</b>（1、2、3…），一眼看出关系最紧密的 Top 排名；同分时按对方角色名排列，刷新不跳动。</li>
+                    <li>排序选择会<b>保存在本机浏览器</b>，下次进入自动恢复；可与「🔎 筛选」叠加使用（先筛选后排序，名次按筛选结果重新编号）。</li>
+                    <li class="help-warn">排序与筛选均为<b>纯视图行为</b>，不会改动、过滤或删除数据库内的任何关系数据。</li>
+                </ul>
+
+                <p class="help-sub">▍双模式切换</p>
+                <ul>
+                    <li><b>全部角色网络图</b>（默认）：加载系统内所有角色及全部关系连线。</li>
+                    <li><b>自定义选集网络图</b>：勾选 2 个及以上角色后，仅显示选中角色与<b>他们互相之间</b>的关系；未勾选角色及其连线完全不显示。</li>
+                    <li>切换到选集模式会弹出角色选择面板（支持搜索筛选），确认后生成专属子图谱；可随时点击【重新选择选集角色】或提示条中的【调整选集角色】增删成员并刷新。</li>
+                    <li>页面顶部的模式选择与选集名单会<b>保存在本机浏览器</b>，下次进入自动恢复。</li>
+                    <li class="help-warn">选集仅为<b>视图筛选</b>：不会改动、过滤或删除数据库内的关系数据，切回全部模式即恢复完整网络图。</li>
+                </ul>
+
+                <p class="help-sub">▍按故事分组快速生成图谱（第四种快捷入口）</p>
+                <ul>
+                    <li>点击<b>【按故事分组快速生成图谱】</b>，选择任意故事分组，系统会<b>实时读取该分组最新成员</b>，一键生成仅含组内角色及其内部关系的专属关系网络图，自动屏蔽组外角色与连线。</li>
+                    <li>角色新增 / 移出分组后，再次生成分组图谱会自动更新成员名单。</li>
+                    <li>分组内角色不足 2 人时，会提示「当前分组角色不足两人，无法生成关系图」。</li>
+                    <li>浏览模式与编辑模式均可使用分组生成与导出图片功能。</li>
+                </ul>
+
+                <p class="help-sub">▍角色状态筛选（多状态 / 平行世界变体）</p>
+                <ul>
+                    <li>工具栏新增<b>【角色状态】</b>按钮（浏览 / 编辑模式均可用）：为当前图谱内的每个角色指定使用哪一套<b>角色状态</b>的人际关系数据渲染——不同状态下的关系连线、好感数值<b>完全独立展示</b>。</li>
+                    <li>缺省为各角色<b>默认状态</b>；在筛选面板中可单独为每个角色切换状态（默认 / 各套状态名），确认后刷新图谱，节点悬浮提示会标注当前使用的非默认状态。</li>
+                    <li>关系列表中非默认状态的关系条目也会附带<b>状态名标签</b>，便于区分维护；状态筛选仅为<b>视图展示</b>，不会改动数据库中的关系数据。</li>
+                    <li>子集预览与按故事分组生成的临时图谱同样应用当前状态筛选。</li>
+                    <li>添加好感记录时可为每条连线<b>指定「指向状态」</b>：目标角色拥有多套「角色状态」时，【＋ 添加好感记录】面板会出现指向状态下拉，表示这条关系是对 TA 的该套状态（如「黑化版」）而言；关系列表会在目标角色名旁以状态标签标注，网络图节点悬浮提示同样显示指向状态。</li>
+                </ul>
+
+                <p class="help-sub">▍布局保存与导出</p>
+                <ul>
+                    <li>拖拽节点后的排布会<b>自动保存在本机浏览器</b>：全部图谱与自定义选集图谱各自独立保存；临时子集 / 分组预览的布局不保存。</li>
+                    <li>【重置排布】按钮可清空当前图谱已保存的排布，重新自动布局。</li>
+                    <li>【导出网络图 PNG】将当前图谱按可见布局导出为 PNG 图片下载。</li>
+                </ul>
+
+                <p class="help-sub">▍精细化缩放与导出分辨率</p>
+                <ul>
+                    <li>主图与子集预览 / 自定义选集 / 分组图谱均统一提供<b>缩放控件</b>（滑块 + 百分比输入框 ± 加减按钮），缩放范围 <b>10%-200%</b>，默认 100%。</li>
+                    <li>拖动滑块、手动输入百分比、<b>鼠标滚轮缩放</b>三种操作实时同步，控件数值与图谱视图始终一致。</li>
+                    <li>缩放仅改变<b>视图展示比例</b>，不会打乱或覆盖已手动调整保存的节点布局。</li>
+                    <li>【导出网络图 PNG】会<b>跟随当前缩放比例</b>动态调整导出分辨率：放大状态下导出图片分辨率同步提升，文字与节点细节依然清晰，不会出现模糊、拥挤的问题。</li>
+                </ul>
+                <div class="tip">✅ 选集 / 状态筛选 / 分组生成均为<b>纯视图行为</b>，不会改动数据库内的任何关系数据；切回全部模式即恢复完整网络图。</div>
+                <div class="action-row"><a class="act-btn" href="/relations">▶ 带我去试试关系图</a></div>
+            </section>
+
+            <!-- 05 · 好感度与人际关系 -->
+            <section class="help-sec" id="h-affections" data-group="关系与好感" data-sec-title="好感度">
+                <h2 class="help-h2">09 · 好感度与人际关系</h2>
+                <p>人际关系（好感度）是<b>角色档案的附属单向字段</b>：记录「本角色对另一个角色的主观好感度（-100 至 100）」。它与「人物关系网络图」的连线是<b>两套独立数据</b>，互不绑定、互不影响。</p>
+                <ul>
+                    <li><b>单向性</b>：A 录入对 B 的好感度后，<b>不会</b>自动生成 B 对 A 的记录，好感度永远只代表记录发起者一方的主观印象，适合表现「单恋」「貌合神离」等不对称设定。</li>
+                    <li><b>数值规则</b>：好感度允许 -100 至 100 的整数（负值表示厌恶 / 敌对）；留空默认按 50（中性）保存；输入非法数值会被自动拦截并提示。</li>
+                    <li><b>每条记录</b>：包含目标角色、好感度数值、备注与<b>人际关系分组</b>（家人 / 恋人 / 朋友 / 同事 / 敌人 / 其他，分组名可在设置页自定义，与「故事分组」是两个独立概念）。</li>
+                    <li><b>去重与自选</b>：不可添加角色自身；同一目标角色不可重复录入；选择面板支持按名字搜索与多选。</li>
+                </ul>
+
+                <p class="help-sub">▍编辑入口（角色编辑弹窗 · 人际关系栏目）</p>
+                <ul>
+                    <li>编辑角色档案时，在【人际关系】栏目点击<b>【＋ 添加认识角色】</b>，从弹出面板勾选系统内其他角色（支持搜索、多选、禁止选自己），确认后生成条目并填写好感度、备注与分组。</li>
+                    <li><b>指向角色状态</b>：目标角色拥有多套「角色状态」时，条目行内会出现<b>状态选择下拉</b>，可为每条记录指定指向对方的具体状态——例如对 TA 的「本尊」与「黑化版」分别填写好感，<b>同一目标不同状态的记录互相独立</b>；对方仅一套状态时下拉自动隐藏，指向非法或已失效的状态时自动回退其默认状态。</li>
+                    <li>每条记录可单独修改好感度 / 备注 / 分组，或点击右侧 ✕ <b>删除该条认识关系</b>（仅移除本角色这一条单向记录，不影响对方）。</li>
+                    <li><b>拖拽排序</b>：拖动条目前方的 ⠿ 手柄可调整显示顺序；把条目拖入其他分组区块即同时把它移入该分组。</li>
+                    <li><b>一键排序</b>：【❤ 按好感度排序】【🕘 按添加时间排序】都支持降序 / 升序切换。</li>
+                    <li><b>折叠交互</b>：条目超过 5 条时板块默认折叠多余条目，显示「展开全部（共 XX 人）」按钮，可一键展开 / 再次折叠；每个分组亦可通过组头单独折叠（详情页同样支持）。</li>
+                    <li><b>批量操作</b>：点击【☑ 批量操作】后条目出现多选框，可多选并统一增减好感度、批量移入分组、批量删除。</li>
+                </ul>
+
+                <p class="help-sub">▍详情页展示（角色浏览详情）</p>
+                <ul>
+                    <li>每行显示目标角色<b>头像缩略图 + 名字 + 好感度数值 + 区间标签 + 备注</b>，并附进度条可视化；点击角色名跳转对方档案详情。</li>
+                    <li><b>指向状态徽标</b>：当记录指向对方角色的某套状态时，名字旁会显示该状态的<b>状态名徽标</b>（「TA 对别人 / 别人对 TA」双向列表、人物关系列表、网络图悬浮提示、打印 / 长图档案书均同步标注），便于一眼区分指向不同状态的记录。</li>
+                    <li><b>区间标签</b>：默认 厌恶 -100~-1 / 低好感 0-30 / 普通 31-50 / 友好 51-70 / 亲密 71-100，颜色由冷到暖（负值与低分段冷色调、31-70 中性、71-100 暖色调）；标签文字、区间范围与配色均可在<b>设置页「好感度展示自定义」</b>中修改，保存后全站即时生效。</li>
+                    <li><b>谁对 TA 有好感</b>：折叠面板反向列出所有为本角色录入过好感度的其他角色及数值，与「TA 对别人的好感」并列形成双向对照。</li>
+                    <li><b>双向好感对比</b>：对存在双向记录的角色对，用 ⇄ 展示双方数值与差值判定（持平 / 一方更热情），直观呈现不对称关系。</li>
+                </ul>
+
+                <p class="help-sub">▍好感统计页（排行榜与热力矩阵）</p>
+                <ul>
+                    <li>顶部导航【好感统计】提供全局数据视图，浏览 / 编辑模式均可查看：<b>最受欢迎角色</b>（被录入人数最多且平均分最高）、<b>最高好感对</b>、<b>最冷关系</b>、<b>💔 单恋 / 错付</b>第四榜，点击角色名可跳转角色详情。</li>
+                    <li><b>统计进阶</b>：工具条可切换「<b>🧩 分组面板</b>」（组内平均好感、互好对数、跨组连边、孤独值）与「<b>🌊 好感流向图</b>」（Sankey，滑杆调边数、点击节点下钻）；热力矩阵支持「原始序 / <b>聚类序</b>（关系相近聚拢）/ 名称序」。</li>
+                    <li><b>热力矩阵</b>：行 = 发起角色、列 = 目标角色，<b>每个数据块的背景色随数值由冷变暖</b>（低分偏蓝青、高分偏橙红，颜色连续平滑过渡且遵循「数值-颜色」映射规则），空白格统一为浅纸色底表示无记录；格内文字颜色按背景亮度自动取深 / 浅，保证对比度与可读性。点击格子或表头可跳转对应角色详情，支持【导出矩阵 PNG】；表格可横向滚动（行头固定），小屏幕下自动收紧格距。</li>
+                    <li><b>状态维度统计</b>：同一角色对的多条「指向状态」记录会共同参与统计——排行榜每条状态记录独立排名并在目标名旁标注状态徽标；热力矩阵格子显示多条记录的<b>好感度均分</b>，悬浮可展开各状态明细（状态名 + 数值 + 备注）；「最受欢迎」榜按录入条目排序并区分「X 人录入 Y 条」。</li>
+                    <li><b>对比范围筛选</b>：统计页顶部「🎯 对比范围」默认统计<b>系统全部角色</b>（与角色总数完全对应，含暂无好感记录的角色）；勾选若干角色后，排行榜与热力矩阵<b>仅统计所选角色之间</b>的好感数据（至少选 2 名才有对比意义），筛选选择保存在本机浏览器，点【显示全部】一键恢复。</li>
+                    <li><b>渐变配色</b>：热力矩阵与顶部色条图例共用同一套「冷→暖」平滑渐变色带——色带跟随系统设置中的好感度区间配色推导（数值越低颜色越冷、越高越暖，随数值连续过渡），色条两端标注区间下限「冷」与上限「暖」。</li>
+                    <li><b>排行榜图片导出</b>：榜单区提供 <b>PNG / JPG</b> 格式下拉与【导出排行榜图片】按钮，可将三张榜单整体导出为一张图片（2 倍清晰度，档案袋纸色底）。</li>
+                    <li>统计仅基于角色附属的好感度数据，<b>不包含</b>人物关系网络图的连线。</li>
+                </ul>
+                <div class="figure" role="img" aria-label="好感统计页面示意图：顶部为四张概览卡与视图切换按钮（排行与矩阵 / 分组面板 / 好感流向图），下方为最受欢迎角色排行榜、好感度热力矩阵与好感流向图示例">
+                <svg viewBox="0 0 800 350" preserveAspectRatio="xMidYMid meet">
+                    <rect class="fg-panel" x="8" y="8" width="188" height="50" rx="8"/>
+                    <text class="fg-muted" x="24" y="24" font-size="10">参与统计角色</text>
+                    <text class="fg-brown" x="24" y="44" font-size="15">6</text>
+                    <rect class="fg-panel" x="204" y="8" width="188" height="50" rx="8"/>
+                    <text class="fg-muted" x="220" y="24" font-size="10">关系总数</text>
+                    <text class="fg-brown" x="220" y="44" font-size="15">12</text>
+                    <rect class="fg-panel" x="400" y="8" width="188" height="50" rx="8"/>
+                    <text class="fg-muted" x="416" y="24" font-size="10">平均好感度</text>
+                    <text class="fg-brown" x="416" y="44" font-size="15">75</text>
+                    <rect class="fg-panel" x="596" y="8" width="188" height="50" rx="8"/>
+                    <text class="fg-muted" x="612" y="24" font-size="10">最冷关系</text>
+                    <text class="fg-brown" x="612" y="44" font-size="15">40</text>
+                    <rect class="fg-acc" x="8" y="70" width="110" height="26" rx="6"/>
+                    <text class="fg-inv" x="63" y="87" font-size="11" text-anchor="middle">📊 排行与矩阵</text>
+                    <rect class="fg-card" x="124" y="70" width="92" height="26" rx="6"/>
+                    <text class="fg-txt" x="170" y="87" font-size="11" text-anchor="middle">🧩 分组面板</text>
+                    <rect class="fg-card" x="222" y="70" width="102" height="26" rx="6"/>
+                    <text class="fg-txt" x="273" y="87" font-size="11" text-anchor="middle">🌊 好感流向图</text>
+                    <rect class="fg-card" x="650" y="70" width="126" height="26" rx="6"/>
+                    <text class="fg-txt" x="713" y="87" font-size="11" text-anchor="middle">导出排行榜图片</text>
+                    <rect class="fg-card" x="8" y="108" width="252" height="224" rx="8"/>
+                    <text class="fg-brown" x="24" y="132" font-size="12.5">👑 最受欢迎角色</text>
+                    <line class="fg-stroke" x1="24" y1="142" x2="244" y2="142"/>
+                    <circle class="fg-acc" cx="32" cy="166" r="9"/>
+                    <text class="fg-inv" x="32" y="169.5" font-size="10" text-anchor="middle">1</text>
+                    <circle class="fg-cover" cx="58" cy="166" r="10" style="stroke:var(--line-d)"/>
+                    <text class="fg-txt" x="76" y="167" font-size="12">角色1</text>
+                    <text class="fg-muted" x="76" y="181" font-size="10">3 人录入 · 均分 90</text>
+                    <rect class="fg-heat3" x="188" y="157.5" width="52" height="17" rx="8.5"/>
+                    <text class="fg-brown" x="214" y="170" font-size="10.5" text-anchor="middle">亲密</text>
+                    <circle class="fg-acc" cx="32" cy="206" r="9"/>
+                    <text class="fg-inv" x="32" y="209.5" font-size="10" text-anchor="middle">2</text>
+                    <circle class="fg-cover" cx="58" cy="206" r="10" style="stroke:var(--line-d)"/>
+                    <text class="fg-txt" x="76" y="207" font-size="12">角色2</text>
+                    <text class="fg-muted" x="76" y="221" font-size="10">2 人录入 3 条 · 均分 75</text>
+                    <rect class="fg-heat3" x="188" y="197.5" width="52" height="17" rx="8.5"/>
+                    <text class="fg-brown" x="214" y="210" font-size="10.5" text-anchor="middle">友好</text>
+                    <circle class="fg-acc" cx="32" cy="246" r="9"/>
+                    <text class="fg-inv" x="32" y="249.5" font-size="10" text-anchor="middle">3</text>
+                    <circle class="fg-cover" cx="58" cy="246" r="10" style="stroke:var(--line-d)"/>
+                    <text class="fg-txt" x="76" y="247" font-size="12">角色3</text>
+                    <text class="fg-muted" x="76" y="261" font-size="10">1 人录入 · 均分 60</text>
+                    <rect class="fg-heat3" x="188" y="237.5" width="52" height="17" rx="8.5"/>
+                    <text class="fg-brown" x="214" y="250" font-size="10.5" text-anchor="middle">普通</text>
+                    <text class="fg-muted" x="24" y="318" font-size="10.5">另有三榜：最高好感对 / 最冷关系 / 单恋 · 错付</text>
+                    <rect class="fg-card" x="274" y="108" width="252" height="224" rx="8"/>
+                    <text class="fg-brown" x="290" y="132" font-size="12.5">好感度热力矩阵</text>
+                    <line class="fg-stroke" x1="290" y1="142" x2="510" y2="142"/>
+                    <text class="fg-muted" x="356" y="162" font-size="10.5" text-anchor="middle">角色1</text>
+                    <text class="fg-muted" x="404" y="162" font-size="10.5" text-anchor="middle">角色2</text>
+                    <text class="fg-muted" x="452" y="162" font-size="10.5" text-anchor="middle">角色3</text>
+                    <text class="fg-muted" x="290" y="187" font-size="10.5">角色1</text>
+                    <rect class="fg-cover" x="334" y="170" width="44" height="26" rx="4"/>
+                    <rect class="fg-heat1" x="382" y="170" width="44" height="26" rx="4"/>
+                    <text class="fg-inv" x="404" y="187" font-size="11" text-anchor="middle">90</text>
+                    <rect class="fg-heat3" x="430" y="170" width="44" height="26" rx="4"/>
+                    <text class="fg-brown" x="452" y="187" font-size="11" text-anchor="middle">60</text>
+                    <text class="fg-muted" x="290" y="217" font-size="10.5">角色2</text>
+                    <rect class="fg-heat2" x="334" y="200" width="44" height="26" rx="4"/>
+                    <text class="fg-inv" x="356" y="217" font-size="11" text-anchor="middle">75</text>
+                    <rect class="fg-cover" x="382" y="200" width="44" height="26" rx="4"/>
+                    <rect class="fg-heat2" x="430" y="200" width="44" height="26" rx="4"/>
+                    <text class="fg-inv" x="452" y="217" font-size="11" text-anchor="middle">80</text>
+                    <text class="fg-muted" x="290" y="247" font-size="10.5">角色3</text>
+                    <rect class="fg-heat3" x="334" y="230" width="44" height="26" rx="4"/>
+                    <text class="fg-brown" x="356" y="247" font-size="11" text-anchor="middle">50</text>
+                    <rect class="fg-heat2" x="382" y="230" width="44" height="26" rx="4"/>
+                    <text class="fg-inv" x="404" y="247" font-size="11" text-anchor="middle">70</text>
+                    <rect class="fg-cover" x="430" y="230" width="44" height="26" rx="4"/>
+                    <text class="fg-muted" x="290" y="318" font-size="10.5">行 = 发起角色，列 = 目标角色；空白 = 无记录</text>
+                    <rect class="fg-card" x="540" y="108" width="252" height="224" rx="8"/>
+                    <text class="fg-brown" x="556" y="132" font-size="12.5">好感流向图</text>
+                    <line class="fg-stroke" x1="556" y1="142" x2="776" y2="142"/>
+                    <path class="fg-band" d="M636 167 C668 167 674 167 706 167" stroke-width="10"/>
+                    <path class="fg-band" d="M636 207 C668 207 674 207 706 207" stroke-width="7"/>
+                    <path class="fg-band" d="M636 247 C672 247 674 177 706 177" stroke-width="5"/>
+                    <rect class="fg-panel" x="568" y="156" width="68" height="22" rx="11"/>
+                    <text class="fg-txt" x="602" y="171.5" font-size="11" text-anchor="middle">角色1</text>
+                    <rect class="fg-panel" x="568" y="196" width="68" height="22" rx="11"/>
+                    <text class="fg-txt" x="602" y="211.5" font-size="11" text-anchor="middle">角色2</text>
+                    <rect class="fg-panel" x="568" y="236" width="68" height="22" rx="11"/>
+                    <text class="fg-txt" x="602" y="251.5" font-size="11" text-anchor="middle">角色3</text>
+                    <rect class="fg-panel" x="706" y="156" width="58" height="22" rx="11"/>
+                    <text class="fg-txt" x="735" y="171.5" font-size="11" text-anchor="middle">角色2</text>
+                    <rect class="fg-panel" x="706" y="196" width="58" height="22" rx="11"/>
+                    <text class="fg-txt" x="735" y="211.5" font-size="11" text-anchor="middle">角色3</text>
+                    <text class="fg-muted" x="556" y="318" font-size="10.5">流向 = 谁对谁；线越粗，好感数值越高</text>
+                </svg>
+                </div>
+                <div class="action-row"><a class="act-btn" href="/affections">▶ 带我去好感统计</a></div>
+
+                <p class="help-sub">▍容错与清理</p>
+                <ul>
+                    <li><b>对方已删除</b>：被关联角色移入回收站或彻底删除时，本条记录保留并灰色显示、标记「对方已删除」；若角色从回收站恢复，标记自动消除、关系恢复有效。</li>
+                    <li><b>清理无效关联</b>：编辑弹窗的【🧹 清理无效关联】可一键移除所有指向已删除角色的条目。</li>
+                    <li><b>空数据</b>：无记录时显示「暂无记录，点击添加」；好感度留空按默认 50（中性）填充，不报错。</li>
+                </ul>
+
+                <p class="help-sub">▍导入导出</p>
+                <ul>
+                    <li>单角色导出 / 导入与整体备份 zip 均<b>包含人际关系与好感度数据</b>，随档案一并保存与迁移。</li>
+                </ul>
+            </section>
+
+            <!-- 06 · 世界观资料库 -->
+            <section class="help-sec" id="h-world" data-group="世界观与合集" data-sec-title="世界观资料">
+                <h2 class="help-h2">10 · 世界观资料库</h2>
+                <p>「世界观资料」页面以条目卡片方式整理世界观设定：地点、势力、种族、专有名词等，可全文搜索。</p>
+                <ul>
+                    <li><b>条目卡片</b>：每条含标题、分类、正文、图集与关联角色，支持富文本（加粗 / 斜体 / 剧透标记 / @角色提及 / [[条目名]] 双链）。正文编辑器支持「编辑 / 分屏 / 预览」三态（默认分屏实时预览，断链即时标红），偏好自动记忆。</li>
+                    <li><b>分类体系</b>：编辑时可为条目填写分类（如地理 / 种族 / 组织 / 事件 / 器物，可自由填写）；页面顶部分类导航一键过滤，无分类条目归入「未分类」。</li>
+                    <li><b>条目排序</b>：编辑模式下可拖拽条目卡片调整展示顺序（置顶条目仍优先展示），顺序自动保存。</li>
+                    <li><b>编辑草稿</b>：编辑弹窗内容每 0.9 秒自动保存草稿；误关弹窗后重新打开会提示恢复，保存成功后草稿自动清除。</li>
+                    <li><b>多图集管理</b>：每个条目可创建最多 <b>20 个图集</b>，每个图集独立管理名称 / 说明 / 封面 / 图片；支持批量上传（自动压缩）与图集内图片拖拽排序，全部操作<b>立即生效</b>。</li>
+                    <li><b>图片标注（≤2000 字）</b>：每张图片可附加最多 <b>2000 字</b>的富文本标注（支持换行 / 加粗 / 剧透标记 / @角色提及），带实时字数统计；详情卡片与档案书导出均完整呈现。</li>
+                    <li><b>条目双链与反向引用</b>：正文中输入 <b>[[条目名]]</b>（有自动完成）即可跳转对应条目；条目卡片会列出「被引用于」的其他条目，点击直达。</li>
+                    <li><b>正文提及面板</b>：条目卡片自动汇总正文中 @提及的角色（与「关联角色」绑定互补），点击直达角色档案。</li>
+                    <li><b>统计与最近编辑</b>：页面顶部实时展示条目数 / 总字数 / 图集 / 图片 / 关联角色数与最近编辑记录。</li>
+                    <li><b>关联角色（双向）</b>：编辑条目时可在「关联角色」区勾选系统内角色（自动过滤不存在 / 已删除角色，不区分角色状态、属全局设定）；条目卡片会以<b>头像 + 名字</b>胶囊列出关联角色，点击直接打开对应角色档案。绑定角色超过 <b>5 个</b>时默认折叠（限高约两行 + 底部渐隐），点「展开全部 N 个」查看完整列表，「收起」恢复折叠；页面内展开状态在重渲染时保持。</li>
+                    <li><b>角色侧同步展示</b>：被关联角色的首页卡片封面出现 <b>🌐 角标</b>（悬浮列出全部关联世界观标题），档案详情抽屉基本信息区新增「<b>关联世界观</b>」胶囊，点击跳转对应世界观条目；删除世界观条目时关联自动清理。</li>
+                    <li><b>质量工具</b>：「<b>✅ 一致性检查</b>」一键体检断链、@提及失效、重复标题、插图缺失与空正文。</li>
+                </ul>
+                <div class="action-row"><a class="act-btn" href="/world">▶ 前往世界观资料库</a></div>
+            </section>
+
+            <!-- 07 · 合集故事 -->
+            <section class="help-sec" id="h-collections" data-group="世界观与合集" data-sec-title="合集故事">
+                <h2 class="help-h2">11 · 合集故事（多角色合集-章节体系）</h2>
+                <p>顶部导航新增独立入口【合集故事】，用于创作涉及多名角色的长篇小说、短篇段子与剧情文稿。章节编辑器与角色档案内的<b>角色故事富文本编辑器能力完全一致</b>：支持加粗、斜体、分段换行、剧透标记与<b>自定义颜色 / 字号</b>，并提供「编辑 / 分屏 / 预览」三态（默认分屏实时预览），配套自动草稿保存、编辑撤销与版本快照历史回滚。</p>
+                <h3>层级结构与上限</h3>
+                <ul>
+                    <li>系统最多创建 <b>50 个故事合集</b>；达到上限后「＋ 新建故事合集」按钮置灰并提示已达最大数量。</li>
+                    <li>单个合集内最多包含 <b>1000 个章节</b>；达到上限后该合集内「新建章节」按钮禁用并提示。</li>
+                </ul>
+                <h3>合集管理</h3>
+                <ul>
+                    <li><b>新增 / 改名 / 删除</b>：编辑模式下可新建合集、修改名称；<b>删除合集会移入回收站</b>，可恢复或彻底删除。</li>
+                    <li><b>拖拽排序</b>：列表页拖动 ⠿ 手柄可自定义合集整体展示顺序，松手自动保存。</li>
+                    <li><b>合集封面</b>：合集设置弹窗顶部可上传封面图（支持 JPG / PNG / WebP，单文件不超过 <b>5MB</b>）——选择图片后进入 <b>16:9 裁剪窗口</b>，拖动画面调整位置、滚轮或滑块缩放，确认裁剪并保存后生效；封面会展示在合集列表卡片与合集详情页顶部，也可一键【移除封面】恢复无封面状态（替换或移除封面后，旧封面文件自动清理）。</li>
+                    <li><b>设置面板</b>：打开合集设置可<b>复选绑定多个关联角色</b>（支持按名称搜索筛选）与<b>多个世界观资料条目</b>（同样支持搜索）；绑定以<b>合集为单位</b>，章节不单独绑角色。新建 / 设置面板中的「关联角色」候选与已选列表每项均带<b>圆形头像缩略图</b>（无图角色显示首字母占位）与角色名，便于准确对应到具体角色。</li>
+                    <li><b>绑定维度（角色×状态）</b>：合集绑定升级为「角色 + 角色状态」独立条目——同一角色可分别绑定其<b>多套角色状态</b>到合集（每套状态独立决定是否参演、各自设置出场身份）；绑定行内角色名旁有<b>状态下拉</b>可切换该角色的状态版本，切换冲突会提示先解除原绑定；合集主页头像下方会显示<b>状态名子标签</b>，点击头像直达该角色对应状态的档案。</li>
+                </ul>
+                <h3>角色出场身份标记</h3>
+                <ul>
+                    <li>绑定角色时可为每个角色设置其在该合集内的<b>出场身份</b>：<b>主角 / 配角 / 路过</b> 三档，<b>选填</b>，默认「未设置」；同一角色绑定到<b>不同合集</b>可设置<b>不同身份</b>，随时可改、可清空。</li>
+                    <li>身份是<b>合集维度的附属属性</b>：仅记录该角色「在此合集内」的定位，<b>不会修改角色档案本身的全局属性</b>；解绑角色时该身份配置同步删除，回收站恢复后完整保留。</li>
+                    <li><b>展示位置</b>：合集主页角色头像旁的身份小标签（主角主题色、配角中性辅助色、路过浅灰低饱和，未设置无标签）；角色档案详情页【相关故事】栏目的合集条目旁同步标注；角色档案导出（PDF / 长图）的「参与的故事合集」板块与合集导出（PDF / 长图 / Word）的「登场角色清单」中同样携带身份信息。</li>
+                    <li>身份随<b>版本快照 / 自动草稿</b>记录、可随历史版本回滚；单角色导入导出与合集备份导入导出<b>完整携带</b>身份数据。</li>
+                    <li>身份<b>仅用于展示</b>，不作为网络图、故事分组等处的筛选条件（后续可预留扩展接口）；浏览模式只读查看，编辑模式才可修改下拉选项。</li>
+                </ul>
+                <h3>章节管理</h3>
+                <ul>
+                    <li>每个合集内章节目录支持：新增、删除（<b>走回收站</b>，可恢复）、修改标题、编辑正文。</li>
+                    <li>拖拽章节可自由调整合集内顺序，修改排序<b>自动保存</b>。</li>
+                    <li>章节每保存一次自动留存<b>独立版本快照</b>，可查看、对比、一键回滚。</li>
+                    <li>章节编辑器工具条新增【A 字体颜色】与【Aa 字号大小】：颜色常用色板 + 拾色器自定义、可取消恢复黑色；字号 小12 / 默认14.5 / 中17 / 大20 / 超大24（px）五档、可恢复默认。样式可与加粗 / 斜体 / 剧透任意叠加，实时预览、自动进入草稿与版本快照。</li>
+                </ul>
+                <h3>章节导出</h3>
+                <ul>
+                    <li>阅读页头部与章节编辑器（保存按钮旁）均有【⬇ 导出…】入口，弹出配置面板选择<b>导出格式</b>（PDF 打印排版 / PNG 长图 / Word DOCX）与<b>导出范围</b>（当前章节 / 全部章节合并），浏览模式与编辑模式均可使用。</li>
+                    <li>PDF / 长图完整保留正文的<b>加粗、斜体、剧透、自定义颜色与字号</b>；DOCX 文档同样还原颜色与字号（颜色按六位色值写入、字号按半磅换算）。</li>
+                </ul>
+                <h3>双向跳转联动</h3>
+                <ul>
+                    <li>合集阅读主页头部展示全部<b>绑定角色头像 / 名称</b>，点击任意角色直接跳转打开该角色的档案详情；旁边同时展示<b>绑定世界观标签</b>，点击跳转对应世界观资料详情。</li>
+                    <li>角色档案详情页新增<b>【相关故事】</b>栏目，自动列出所有绑定了该角色的合集名称清单（附章节总数与<b>出场身份标记</b>，条目多时可折叠 / 展开），点击合集名直达该合集阅读主页。</li>
+                    <li>世界观资料详情页新增<b>【关联的故事合集】</b>栏目，列出绑定了该条世界观的全部合集（名称 + 章节数），同样支持折叠 / 展开与点击跳转。</li>
+                </ul>
+                <h3>软关联与联动规则</h3>
+                <ul>
+                    <li>合集与角色、世界观均为<b>引用绑定关系（软关联）</b>，仅做页面跳转索引：绑定、解绑都不会修改角色档案内部的故事分支、标签、分组数据，也不会改动世界观文档正文。</li>
+                    <li>解绑仅取消索引引用，<b>不删除合集、角色或世界观本体</b>。</li>
+                    <li>合集被移入回收站 / 彻底删除后，角色【相关故事】与世界观的关联合集列表<b>自动同步移除</b>该条目；世界观被删除后，对应合集内绑定的世界观关联自动解除。</li>
+                </ul>
+                <h3>权限与备份</h3>
+                <ul>
+                    <li>浏览模式：只读，可查看合集与章节正文、点击跳转（出场身份标签仅展示不可修改）；编辑模式：解锁合集 / 章节全部编辑操作（含出场身份下拉配置）。</li>
+                    <li>整体备份与快照导出<b>完整包含全部合集、章节文本与绑定关系（含各角色出场身份标记）</b>；回收站兼容「故事合集」「章节」两种数据类型。</li>
+                </ul>
+                <div class="figure" role="img" aria-label="合集阅读主页示意图：头部为封面、标题、章节数与功能按钮、登场角色（含出场身份标签）与绑定世界观标签，下方左侧为章节目录、右侧为正文阅读区">
+                <svg viewBox="0 0 800 350" preserveAspectRatio="xMidYMid meet">
+                    <rect class="fg-card" x="8" y="8" width="784" height="150" rx="8"/>
+                    <rect class="fg-cover" x="20" y="20" width="140" height="79" rx="4" style="stroke:var(--line)"/>
+                    <text class="fg-muted" x="90" y="63" font-size="10.5" text-anchor="middle">合集封面 16:9</text>
+                    <text class="fg-brown" x="176" y="38" font-size="15">故事合集标题</text>
+                    <rect class="fg-panel" x="306" y="24" width="46" height="19" rx="9.5"/>
+                    <text class="fg-txt" x="329" y="37" font-size="10.5" text-anchor="middle">12 章</text>
+                    <rect class="fg-card" x="464" y="21" width="64" height="22" rx="5"/>
+                    <text class="fg-txt" x="496" y="36" font-size="10.5" text-anchor="middle">🖼 分享卡</text>
+                    <rect class="fg-card" x="534" y="21" width="64" height="22" rx="5"/>
+                    <text class="fg-txt" x="566" y="36" font-size="10.5" text-anchor="middle">🕸 关系图</text>
+                    <rect class="fg-card" x="604" y="21" width="78" height="22" rx="5"/>
+                    <text class="fg-txt" x="643" y="36" font-size="10.5" text-anchor="middle">👥 提及索引</text>
+                    <rect class="fg-card" x="688" y="21" width="88" height="22" rx="5"/>
+                    <text class="fg-txt" x="732" y="36" font-size="10.5" text-anchor="middle">⚙ 合集设置</text>
+                    <text class="fg-muted" x="176" y="64" font-size="10.5">总字数约 5.6 万字 · 均章 4600 字 · 最近更新 3 天前</text>
+                    <rect class="fg-heat3" x="176" y="74" width="112" height="18" rx="9"/>
+                    <text class="fg-brown" x="232" y="86.5" font-size="10" text-anchor="middle">📖 续读：第一章 →</text>
+                    <text class="fg-muted" x="176" y="110" font-size="10.5">登场角色 · 点击头像跳转角色档案</text>
+                    <circle class="fg-cover" cx="190" cy="128" r="13" style="stroke:var(--line-d)"/>
+                    <rect class="fg-heat3" x="172" y="144" width="36" height="13" rx="6.5"/>
+                    <text class="fg-brown" x="190" y="154" font-size="9.5" text-anchor="middle">主角</text>
+                    <circle class="fg-cover" cx="232" cy="128" r="13" style="stroke:var(--line-d)"/>
+                    <rect class="fg-panel" x="214" y="144" width="36" height="13" rx="6.5"/>
+                    <text class="fg-txt" x="232" y="154" font-size="9.5" text-anchor="middle">配角</text>
+                    <circle class="fg-cover" cx="274" cy="128" r="13" style="stroke:var(--line-d)"/>
+                    <rect class="fg-cover" x="256" y="144" width="36" height="13" rx="6.5" style="stroke:var(--line)"/>
+                    <text class="fg-muted" x="274" y="154" font-size="9.5" text-anchor="middle">路过</text>
+                    <text class="fg-muted" x="360" y="110" font-size="10.5">绑定世界观 · 点击跳转资料详情</text>
+                    <rect class="fg-panel" x="360" y="120" width="96" height="20" rx="10"/>
+                    <text class="fg-txt" x="408" y="133.5" font-size="10.5" text-anchor="middle">世界观条目 1</text>
+                    <rect class="fg-panel" x="462" y="120" width="96" height="20" rx="10"/>
+                    <text class="fg-txt" x="510" y="133.5" font-size="10.5" text-anchor="middle">世界观条目 2</text>
+                    <rect class="fg-card" x="8" y="166" width="340" height="164" rx="8"/>
+                    <rect class="fg-acc" x="20" y="178" width="78" height="24" rx="6"/>
+                    <text class="fg-inv" x="59" y="194" font-size="10.5" text-anchor="middle">＋ 新建章节</text>
+                    <text class="fg-brown" x="108" y="194" font-size="12">章节目录</text>
+                    <rect class="fg-panel" x="178" y="179" width="66" height="22" rx="5"/>
+                    <text class="fg-muted" x="211" y="193.5" font-size="9.5" text-anchor="middle">🔍 搜索章节</text>
+                    <rect class="fg-panel" x="250" y="179" width="22" height="22" rx="5"/>
+                    <text class="fg-txt" x="261" y="194" font-size="10.5" text-anchor="middle">🎲</text>
+                    <rect class="fg-panel" x="278" y="179" width="54" height="22" rx="5"/>
+                    <text class="fg-txt" x="305" y="193.5" font-size="9.5" text-anchor="middle">☰ 目录</text>
+                    <rect class="fg-panel" x="20" y="212" width="316" height="26" rx="5"/>
+                    <text class="fg-muted" x="34" y="229" font-size="10.5">⠿</text>
+                    <text class="fg-txt" x="52" y="229" font-size="11.5">第一章</text>
+                    <text class="fg-muted" x="324" y="229" font-size="10" text-anchor="end">4200 字</text>
+                    <rect class="fg-panel" x="20" y="244" width="316" height="26" rx="5"/>
+                    <text class="fg-muted" x="34" y="261" font-size="10.5">⠿</text>
+                    <text class="fg-txt" x="52" y="261" font-size="11.5">第二章</text>
+                    <text class="fg-muted" x="324" y="261" font-size="10" text-anchor="end">3800 字</text>
+                    <rect class="fg-panel" x="20" y="276" width="316" height="26" rx="5"/>
+                    <text class="fg-muted" x="34" y="293" font-size="10.5">⠿</text>
+                    <text class="fg-txt" x="52" y="293" font-size="11.5">第三章</text>
+                    <text class="fg-muted" x="324" y="293" font-size="10" text-anchor="end">5100 字</text>
+                    <text class="fg-muted" x="20" y="322" font-size="10">拖拽 ⠿ 调整顺序 · 自动保存 · 版本快照可回滚</text>
+                    <rect class="fg-card" x="356" y="166" width="436" height="164" rx="8"/>
+                    <text class="fg-brown" x="372" y="190" font-size="12.5">第一章</text>
+                    <text class="fg-muted" x="776" y="190" font-size="10" text-anchor="end">编辑 / 分屏 / 预览</text>
+                    <line class="fg-stroke" x1="372" y1="200" x2="776" y2="200"/>
+                    <rect class="fg-cover" x="372" y="212" width="400" height="8" rx="4"/>
+                    <rect class="fg-cover" x="372" y="228" width="400" height="8" rx="4"/>
+                    <rect class="fg-cover" x="372" y="244" width="380" height="8" rx="4"/>
+                    <rect class="fg-cover" x="372" y="260" width="400" height="8" rx="4"/>
+                    <rect class="fg-cover" x="372" y="276" width="250" height="8" rx="4"/>
+                    <text class="fg-muted" x="372" y="314" font-size="10">正文支持加粗 / 斜体 / 剧透标记 / 自定义颜色与字号</text>
+                    <text class="fg-muted" x="400" y="346" font-size="11" text-anchor="middle">合集与角色、世界观为软关联：绑定 / 解绑只影响跳转索引，不改动档案本体</text>
+                </svg>
+                </div>
+                <div class="action-row"><a class="act-btn" href="/collections">▶ 前往合集故事</a></div>
+            </section>
+
+            <!-- 08 · 最近浏览 -->
+            <section class="help-sec" id="h-recent" data-group="数据与管理" data-sec-title="最近浏览">
+                <h2 class="help-h2">12 · 最近浏览（浏览记录与批量删除管理）</h2>
+                <p>「最近浏览」页面自动记录最近访问过的角色档案：打开角色详情时自动新增记录、同一角色只保留最近一次访问，按<b>访问时间倒序</b>排列，最多保存指定条数。</p>
+                <h3>管理 / 编辑模式切换</h3>
+                <ul>
+                    <li>页面右上角【☑ 管理】按钮切换<b>管理模式</b>与<b>正常浏览模式</b>。</li>
+                    <li><b>正常浏览模式</b>（默认）：仅展示最近访问记录列表，点击条目跳转对应角色档案，无复选框。</li>
+                    <li><b>管理模式</b>：每条记录前方出现复选勾选框，支持单选、多条勾选与点卡片本身切换勾选。</li>
+                </ul>
+                <h3>删除操作</h3>
+                <ul>
+                    <li><b>删除选中项</b>：勾选一条或多条记录后点击，二次确认后彻底删除勾选记录。</li>
+                    <li><b>全选</b>：一键勾选页面内全部浏览记录。</li>
+                    <li><b>全部删除</b>：清空所有最近浏览记录，弹出二次确认提示，确认后全部永久清除。</li>
+                </ul>
+                <h3 class="help-warn">删除规则：彻底物理删除</h3>
+                <ul>
+                    <li>浏览记录删除为<b>彻底物理删除</b>：<b>不进入回收站、不生成版本快照、删除后无法恢复</b>，删除前系统会通过二次确认弹窗明确提示这一特性。</li>
+                    <li>删除仅清除浏览记录本身，<b>不影响任何角色档案数据</b>；后续再次访问角色档案时会重新记录。</li>
+                </ul>
+                <h3>交互细节与权限</h3>
+                <ul>
+                    <li>删除执行完毕后列表<b>实时刷新</b>；若已无剩余记录，展示「暂无浏览记录」空白提示。</li>
+                    <li>退出管理模式时<b>自动清空</b>当前已勾选的选中状态。</li>
+                    <li>浏览模式与编辑模式<b>均可</b>进入浏览记录管理界面并执行删除操作。</li>
+                </ul>
+            </section>
+
+            <!-- 11 · 导入、导出与备份 -->
+            <section class="help-sec" id="h-backup" data-group="数据与管理" data-sec-title="导入导出备份">
+                <h2 class="help-h2">13 · 导入、导出与备份</h2>
+                <p>「系统设置 → 备份 / 恢复」提供整库备份与恢复，防止数据丢失。</p>
+                <ul>
+                    <li><b>一键备份导出</b>：导出 zip 压缩包（内含结构化 JSON 与全部图片资源），浏览模式也可随时导出。</li>
+                    <li><b>追加导入</b>（推荐）：保留现有数据并入备份内容，自动处理同名标签 / 分组冲突。</li>
+                    <li><b>覆盖导入</b>：清空现有档案后恢复备份；会先弹出强警告确认。</li>
+                    <li><b>导入进度</b>：导入过程有进度条显示处理阶段与百分比。</li>
+                </ul>
+                <div class="action-row"><a class="act-btn" href="/settings">▶ 前往系统设置</a></div>
+                <p class="help-note">想要每次启动自动备份，见「18 · 启动自动备份」；只想分享 / 迁移单个角色，见「20 · 单角色数据包」。</p>
+            </section>
+
+            <!-- 12 · 导出功能 -->
+            <section class="help-sec" id="h-export" data-group="数据与管理" data-sec-title="导出功能">
+                <h2 class="help-h2">14 · 各种导出功能</h2>
+                <p>系统提供多种对外输出能力，方便存档、分享与打印。</p>
+                <ul>
+                    <li><b>打印档案书（PDF）</b>：将角色资料排版为档案书样式，通过浏览器打印为 PDF。</li>
+                    <li><b>长图（PNG）导出</b>：档案袋风格长条图，自上而下纵向排版，图片自动缩放适配画布宽度、文字自动换行，适合发布到社交平台或好友分享。</li>
+                    <li><b>导出内容勾选</b>：执行打印 / 长图导出前会弹出配置面板，自由勾选需要包含的模块：<b>角色基础信息、立绘图集、全部故事分支、标签分类、人际关系&好感度</b>；未勾选的模块不会渲染输出。PDF 与长图<b>共用同一套勾选配置</b>，选择会被记住。</li>
+                    <li><b>导出状态版本</b>：配置面板新增「导出状态版本」选项——<b>当前状态</b>（仅导出当前查看 / 默认的角色状态全套资料）或<b>全部状态</b>（该角色每套角色状态各自独立成章，章节内标注「角色状态：状态名」）；人际关系、合集出场身份、归纳合集归属均按状态分别携带。</li>
+                    <li><b>导出预览</b>：配置面板可先「打开预览」查看排版效果，确认后再点「确认导出」下载文件。</li>
+                    <li><b>3:4 分享图</b>：生成 3:4 竖向分享卡片（含封面、姓名、简介、标签、系统信息）。</li>
+                    <li><b>批量拼接图（PNG）</b>：将多个角色的立绘与名字按网格拼接为一张大图导出（一次最多 200 名）。</li>
+                </ul>
+            </section>
+
+            <!-- 15 · 系统设置 -->
+            <section class="help-sec" id="h-settings" data-group="数据与管理" data-sec-title="系统设置">
+                <h2 class="help-h2">15 · 系统设置（总览）</h2>
+                <p>「系统设置」页面是系统级配置的集中地，从档案集信息到数据安全。各配置项及详情章节如下：</p>
+                <ul>
+                    <li><b>档案集名称</b>：同步到导航栏大标题、浏览器标签标题、PDF 标题与备份文件名。</li>
+                    <li><b>副标题</b>：显示在首页顶部，用于一句话介绍世界观（最多约 120 字）。</li>
+                    <li><b>编辑密码</b>：设置后每次进入编辑模式需先解锁；可随时清除。</li>
+                    <li><b>全局默认剧透状态</b>：设置新建内容的剧透默认显示 / 遮挡偏好，顶部开关可随时覆盖。</li>
+                    <li><b>导入导出与备份</b>：整库 zip 导出 / 追加·覆盖合并导入，详见「<a href="#h-backup">13 · 导入、导出与备份</a>」。</li>
+                    <li><b>好感度展示自定义</b>：自定义好感区间的标签名称、范围与颜色，保存后全站即时生效，详见「<a href="#h-affections">09 · 好感度与人际关系</a>」。</li>
+                    <li><b>版本快照上限</b>：每个对象保留的历史版本数量（1–200，默认 30），超量自动淘汰，详见「<a href="#h-versions">17 · 版本历史快照</a>」。</li>
+                    <li><b>启动自动备份</b>：每次启动自动生成带时间戳的备份包，可设目录与保留份数，详见「<a href="#h-autobackup">18 · 启动自动备份</a>」。</li>
+                    <li><b>数据完整性校验与一键修复</b>：启动自动体检 + 随时手动触发，详见「<a href="#h-integrity">19 · 数据完整性校验与一键修复</a>」。</li>
+                    <li><b>清空数据重新开始</b>：红色高危区块，仅在编辑模式可见，详见「<a href="#h-faq">24 · 常见问题 FAQ</a>」。</li>
+                    <li><b>设置页锚点目录</b>：页面左侧（窄屏为顶部横排）提供「设置目录」，点击任意条目可平滑跳转到对应设置区块；滚动页面时目录自动高亮当前所在区块，后续新增设置项无需维护目录。</li>
+                </ul>
+            </section>
+
+            <!-- 16 · 回收站与软删除 -->
+            <section class="help-sec" id="h-recycle" data-group="数据与管理" data-sec-title="回收站软删除">
+                <h2 class="help-h2">16 · 回收站（软删除与恢复）</h2>
+                <p>删除<b>角色、世界观资料条目、人物关系、分组、故事合集、章节</b>时不会立刻物理删除，而是移入顶部导航的「回收站」，可随时恢复。<b>标签与最近浏览记录为直接删除，不进入回收站</b>（浏览记录删除后无法恢复，详见「12 · 最近浏览」）。</p>
+                <ul>
+                    <li><b>浏览回收站</b>：支持按类型筛选（角色 / 分组 / 关系 / 资料 / 故事合集 / 章节）与关键词搜索，浏览模式也可查看。</li>
+                    <li><b>单项 / 批量恢复</b>：勾选后点「批量恢复」，或对单条点「恢复」。
+                        <ul>
+                            <li>恢复<b>角色</b>时，其标签、分组归属、自定义属性自动回来；关联关系在<b>两端角色都在库</b>时自动恢复（对方仍在回收站则等其恢复后自动回来）。</li>
+                            <li>恢复<b>关系</b>前需先恢复两端的角色，否则会给出提示。</li>
+                            <li>恢复<b>分组</b>会一并恢复其角色归属；若已存在同名在用分组，需要先改名或处理旧分组。</li>
+                        </ul>
+                    </li>
+                    <li><b>彻底删除</b>：在回收站点「彻底删除」才会真正清除数据库记录，操作不可恢复。</li>
+                    <li><b>磁盘图片保护</b>：彻底删除后，若某些图片在全库（含回收站）中已无任何引用，系统会弹窗列出这些文件，<b>经你二次确认</b>才会删除磁盘图片；选择「保留」则文件原样留在 uploads 文件夹，防止误删素材。</li>
+                </ul>
+                <div class="action-row"><a class="act-btn" href="/recycle">▶ 前往回收站</a></div>
+            </section>
+
+            <!-- 15 · 版本历史 -->
+            <section class="help-sec" id="h-versions" data-group="数据与管理" data-sec-title="版本历史快照">
+                <h2 class="help-h2">17 · 版本历史快照</h2>
+                <p>每次<b>保存角色档案或世界观资料条目</b>时，系统自动生成一份完整版本快照（保存当时的全部文本、属性、标签、分组与图片引用）。</p>
+                <ul>
+                    <li><b>打开方式</b>：编辑角色 / 资料时，弹窗顶部有「🕘 历史版本」按钮。</li>
+                    <li><b>查看版本</b>：列表显示每个版本的版本号与保存时间，点「查看」可阅读该版本完整内容。</li>
+                    <li><b>对比差异</b>：勾选任意两个版本（A / B）后点「对比两版」，按字段展示文本逐行红绿差异、属性增删改、标签 / 分组 / 图集变化。</li>
+                    <li><b>一键回滚</b>：点某版本的「回滚」即可用历史内容覆盖当前内容；回滚前系统会<b>自动把当前状态另存为一个新版本</b>，反悔可再次回滚。图集采用「只增补不删除」策略，避免误删图片。</li>
+                    <li><b>数量上限与清理</b>：可在「系统设置 → 版本历史」配置每个对象保留的快照数量（1–200，默认 30），超量自动淘汰最旧快照；也可在历史面板手动删除单个快照或一键清空。</li>
+                    <li><b>故事分支快照</b>：角色故事的每个分支同样拥有<b>独立版本快照</b>（编辑弹窗分支行内的「🕘 历史」按钮），可查看、对比差异与一键回滚，规则与角色 / 资料快照一致。</li>
+                </ul>
+            </section>
+
+            <!-- 18 · 启动自动备份 -->
+            <section class="help-sec" id="h-autobackup" data-group="数据与管理" data-sec-title="启动自动备份">
+                <h2 class="help-h2">18 · 启动自动备份</h2>
+                <p>在「系统设置 → 启动自动备份」中开启后，每次启动本程序都会自动执行一次完整系统备份，无需手动操作。</p>
+                <ul>
+                    <li><b>输出目录</b>：可设置本地文件夹路径，留空则使用程序目录下的 <code>backups/</code> 文件夹。</li>
+                    <li><b>时间戳命名</b>：备份包文件名为「系统名_自动备份_年月日_时分秒.zip」，每次生成新文件，<b>不会覆盖旧备份</b>。</li>
+                    <li><b>保留份数</b>：可配置保留备份文件的最大数量（1–500，默认 10），超出后自动删除最旧的自动备份；仅管理文件名含「_自动备份_」的 zip，手动下载的备份不受影响。</li>
+                    <li><b>立即备份一次</b>：设置页提供该按钮，不重启程序也能按当前配置立刻生成一份自动备份。</li>
+                    <li>整库的手动备份与恢复仍在「系统设置 → 备份 / 恢复」中，两者互不冲突。</li>
+                </ul>
+            </section>
+
+            <!-- 17 · 数据完整性校验 -->
+            <section class="help-sec" id="h-integrity" data-group="数据与管理" data-sec-title="完整性校验修复">
+                <h2 class="help-h2">19 · 数据完整性校验与一键修复</h2>
+                <p>程序<b>每次启动自动进行一次只读体检</b>；在「系统设置 → 数据完整性校验与一键修复」也可随时手动触发。</p>
+                <ul>
+                    <li><b>检查内容</b>：角色封面 / 图集 / 资料配图的磁盘文件是否丢失；指向不存在角色的孤立关系；失效的标签、分组关联；孤立的图集、属性、浏览记录等脏数据。</li>
+                    <li><b>立即校验</b>：只检查不修改，弹窗报告每一类问题发现了多少项。</li>
+                    <li><b>一键修复</b>：清理失效图片引用、删除孤立无效关系与损坏关联，修复后输出「发现多少问题、已修复多少项」的报告。</li>
+                </ul>
+                <p class="help-note">修复操作<b>只处理数据库层面的无效引用，绝不会主动删除磁盘上的任何图片文件</b>，可放心执行。</p>
+            </section>
+
+            <!-- 18 · 单角色导入导出 -->
+            <section class="help-sec" id="h-charpack" data-group="数据与管理" data-sec-title="单角色导入导出">
+                <h2 class="help-h2">20 · 单角色数据包（OC 分享 / 迁移）</h2>
+                <p>除整库备份外，还可以导出 / 导入<b>单个角色的独立数据包</b>（.zip 角色包），适合角色分享与跨实例迁移 OC 档案。</p>
+                <ul>
+                    <li><b>导出入口</b>：角色详情抽屉底部的「⬇ 导出角色包」；批量选择模式下勾选多名角色后点「导出角色包」可逐个下载（浏览器可能询问是否允许多文件下载）。</li>
+                    <li><b>包含内容</b>：角色基础信息、<b>全部故事分支（标题 + 正文）</b>、图集图片文件、标签、自定义属性、所属分组、关联人物关系，组成一个独立可分享的备份文件。<b>角色状态（v2 数据包）</b>：默认完整携带该角色<b>全部角色状态</b>的全套独立数据（基础属性 / 标签分组 / 故事分支 / 多子图集 / 存活标记 / 人际关系好感度 / 合集出场身份 / 归纳合集归属），导入时完整恢复每一套状态的独立绑定；旧版 v1 角色包仍兼容导入（回退为单一默认状态）。</li>
+                    <li><b>导入入口</b>：首页工具栏「⬆ 导入角色包」（编辑模式）。导入时自动解压图片、按名称复用或新建标签 / 分组、按对端角色名匹配并重建关系。</li>
+                    <li><b>同名冲突三选一</b>：<b>跳过</b>（不导入）/ <b>覆盖</b>（用角色包替换同名角色）/ <b>重命名</b>（导入角色自动改名为「原名（导入2）」）。覆盖产生的无引用旧图片同样会先询问再决定是否删除。</li>
+                </ul>
+            </section>
+
+            <!-- 19 · 操作日志 -->
+            <section class="help-sec" id="h-logs" data-group="数据与管理" data-sec-title="系统操作日志">
+                <h2 class="help-h2">21 · 系统操作日志</h2>
+                <p>顶部导航「操作日志」页按时间倒序展示最近的关键操作，便于追溯改动。</p>
+                <ul>
+                    <li><b>记录范围</b>：新增 / 修改 / 删除 / 恢复 / 彻底删除角色、资料、关系、分组、标签，导入导出、批量操作、自动备份、版本回滚、完整性修复等。</li>
+                    <li><b>记录内容</b>：操作时间、操作类型、对象类型与内容摘要；<b>仅记录短摘要，不存储完整大文本</b>，避免数据库膨胀。</li>
+                    <li><b>容量</b>：最多保留最近 2000 条，超出自动淘汰最旧记录。</li>
+                    <li><b>清空日志</b>：编辑模式下可一键清空（清空动作本身也会记录一条新日志作为起点）。</li>
+                </ul>
+            </section>
+
+            <!-- 22 · 快捷键列表 -->
+            <section class="help-sec" id="h-shortcuts" data-group="帮助与快捷" data-sec-title="快捷键">
+                <h2 class="help-h2">22 · 快捷键列表</h2>
+                <p>以下快捷键已内置（实际功能由系统全局实现，本表仅作说明）：</p>
+                <table class="attr-table">
+                    <tr><th><span class="kbd">F1</span> 或 <span class="kbd">?</span></th><td>打开帮助页面</td></tr>
+                    <tr><th><span class="kbd">Ctrl</span> + <span class="kbd">S</span></th><td>保存当前编辑弹窗（仅在编辑弹窗打开时生效）</td></tr>
+                    <tr><th><span class="kbd">Esc</span></th><td>分级关闭：全屏看大图 → 沉浸阅读 → 详情抽屉</td></tr>
+                    <tr><th><span class="kbd">←</span> / <span class="kbd">→</span></th><td>图集 / 沉浸阅读翻页</td></tr>
+                    <tr><th><span class="kbd">Ctrl</span> + <span class="kbd">K</span> / <span class="kbd">Cmd</span> + <span class="kbd">K</span></th><td>全局搜索命令面板：搜角色 / 世界观 / 合集 / 章节，↑↓ 选择、Enter 打开</td></tr>
+                </table>
+            </section>
+
+            <!-- 23.5 · 升级功能总览 -->
+            <section class="help-sec" id="h-upgrades" data-group="帮助与快捷" data-sec-title="书房与分析功能">
+                <h2 class="help-h2">书房与分析功能</h2>
+                <p class="help-sub">▍书房总览（顶部导航「书房」）</p>
+                <ul>
+                    <li>全站数据第一屏：数字卡片、<b>写作成就</b>（章节正文累计总字数，实时刷新）、<b>本月变更</b>（新建角色 / 新章节 / 条目改动）、<b>资料完成度</b>最待补角色 Top12（两列紧凑排布）、<b>备忘便签</b>与<b>日历备注</b>；数据只读聚合（便签 / 备注可写）。</li>
+                </ul>
+                <p class="help-sub">▍备忘便签与日历备注</p>
+                <ul>
+                    <li>书房右侧「<b>备忘便签</b>」随手记录创作备忘：可选底色、拖拽 <b>⠿</b> 调整顺序（顺序存本浏览器）、失焦自动保存，上限 <b>200 条</b>。</li>
+                    <li>「<b>日历备注</b>」按日期记录提醒，点击日历格子写入；清空内容保存即删除该日备注。</li>
+                    <li>两者为全局可编辑设计：<b>浏览 / 编辑模式均可写</b>，不受模式切换限制。</li>
+                </ul>
+                <p class="help-sub">▍全局搜索命令面板</p>
+                <ul>
+                    <li>任意页面按 <b>Ctrl+K</b>（Mac 为 Cmd+K）或点击顶栏「🔍 搜索」，一次搜索角色、世界观条目、合集与章节；结果分组展示，Enter 直达。空查询时显示最近搜索与快捷动作。</li>
+                </ul>
+                <p class="help-sub">▍今日角色（随机翻牌）</p>
+                <ul>
+                    <li>书房页点「<b>★ 今日角色</b>」随机翻牌抽取：卡组由服务端乱序发出，翻开不重复；每天一份小惊喜，支持重新抽取。</li>
+                    <li>确认设为今日角色后，该角色的徽标展示在<b>首页卡片</b>上（仅展示状态，不修改角色数据）。</li>
+                    <li>翻开卡片后可点击查看该角色档案（新标签打开对应档案页）。</li>
+                </ul>
+                <p class="help-sub">▍关系探索（灵感推荐）</p>
+                <ul>
+                    <li>书房「<b>🔍 关系探索</b>」卡片自动挖掘「理论上应该有关系、但尚未直连」的角色对（Top12，附<b>综合推荐分 0~100</b> 与推荐理由：共同伙伴 / 同故事分组 / 同合集出场 / 好感缺口等信号，避免全量枚举）。</li>
+                    <li>点击角色<b>姓名</b>直达其档案；卡片右上「<b>↻</b>」绕过缓存重新计算；单条推荐点「<b>✕</b>」忽略，忽略名单保存在本浏览器（localStorage），刷新后仍生效。</li>
+                    <li>关系与好感数据太少时显示冷启动提示——先去补几条关系或好感，再回来看探索结果。</li>
+                </ul>
+                <div class="action-row"><a class="act-btn" href="/dashboard">▶ 前往书房</a></div>
+            </section>
+
+            <!-- 23 · 常见问题 FAQ -->
+            <section class="help-sec" id="h-faq" data-group="帮助与快捷" data-sec-title="常见问题">
+                <h2 class="help-h2">24 · 常见问题 FAQ</h2>
+                <div class="flex items-center gap-2 mb-3">
+                    <button id="faq-open" class="btn btn-xs btn-outline">展开全部</button>
+                    <button id="faq-close" class="btn btn-xs btn-outline">收起全部</button>
+                </div>
+
+                <details class="help-faq">
+                    <summary>忘记编辑密码了怎么办？</summary>
+                    <div class="faq-a">本系统为本地单机数据，密码只用于进入编辑模式的确认。若忘记密码，可删除数据目录下的 <code>data/archive.db</code>（会清空全部数据），或从之前的备份 zip 覆盖恢复。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>图片上传失败是什么原因？</summary>
+                    <div class="faq-a">常见原因：图片格式不受支持、单张图片体积过大、磁盘写入失败、存档目录无写入权限，或文件名含特殊字符。请尝试换一张较小的常规格式图片（JPG / PNG / WebP）再试。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>数据（数据库）存在哪里？</summary>
+                    <div class="faq-a">保存在项目目录的 <code>data/</code> 文件夹下（SQLite 数据库 <code>archive.db</code>），图片资源存放于 <code>static/</code> 目录对应的资源子目录中。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>为什么页面有些图标 / 样式加载不出来？</summary>
+                    <div class="faq-a">样式与图表库（Tailwind CSS / ECharts / html2canvas）均已本地化打包于 <b>static/vendor/</b>，<b>离线可完整使用</b>，无需联网。若个别图标仍加载不出来，多为浏览器缓存问题，按 Ctrl + F5 强制刷新即可。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>如何清空全部数据重新开始？</summary>
+                    <div class="faq-a">推荐在<b>编辑模式</b>下打开「系统设置 → 清空数据重新开始」，点击「🗑 清空全部数据」并按弹窗提示二次确认。系统会永久删除全部角色、世界观、故事合集、素材库、标签分组、回收站内容、版本快照与编辑草稿等创作内容，并同步清理磁盘图片文件；<b>系统本身设置（系统名称、编辑密码、自动备份、好感度展示自定义等）会保留</b>。完成后自动刷新首页恢复初始空白状态，并重新弹出新手引导。<b>此操作不可恢复，请务必先「一键备份导出」</b>。此功能仅在编辑模式可见可用；浏览模式下请先切换至编辑模式。旧方式（删除 <code>data/archive.db</code> 或空备份覆盖导入）仍可使用。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>应该如何做定期备份？</summary>
+                    <div class="faq-a">两种方式：① 在「系统设置 → 启动自动备份」开启开关，每次启动程序自动生成带时间戳的备份包，并按保留份数自动清理；② 在「系统设置 → 备份 / 恢复」随时点「一键备份导出」，把 zip 下载到本地或网盘保存。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>删除的角色去哪了？能恢复吗？</summary>
+                    <div class="faq-a">删除角色、资料、关系、分组都只是<b>移入回收站</b>，到顶部导航「回收站」即可单条或批量恢复；恢复角色时标签、分组、属性与双方在库的关系会一起回来。只有在回收站点「彻底删除」才会真正清除数据。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>彻底删除时提示删除图片文件，该怎么选？</summary>
+                    <div class="faq-a">系统检测到这些图片在整个数据库（含回收站）中已无引用。确认不再需要这些素材可选「确认删除文件」；不确定就选「保留」，图片仍在 uploads 文件夹中，不影响任何数据。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>历史版本快照会让数据库越来越大吗？</summary>
+                    <div class="faq-a">每个对象的快照数量有上限（默认 30，可在系统设置中调整为 1–200），超量自动删除最旧快照；快照只保存文本与图片引用路径，不复制图片文件。也可以在历史版本面板手动清理。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>如何把单个角色分享给朋友 / 迁移到另一套系统？</summary>
+                    <div class="faq-a">在角色详情底部点「⬇ 导出角色包」得到一个 zip；对方在首页点「⬆ 导入角色包」即可。遇到同名角色可选择跳过、覆盖或重命名导入；标签 / 分组自动复用，关系按对端角色名匹配（对方库中不存在的角色对应关系会跳过）。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>开了启动自动备份却没生成文件？</summary>
+                    <div class="faq-a">请检查设置中的输出目录路径是否存在且有写入权限（可先点「立即备份一次」验证）；自动备份只在<b>启动程序的服务进程</b>时执行一次。另外保留份数为 N 时，超出的最旧自动备份会被自动删除，属于正常现象。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>全局剧透开关为什么不生效？</summary>
+                    <div class="faq-a">全局开关只作用于正文中带有 <code>[spoiler]…[/spoiler]</code> 标记的内容；没有使用该标记的普通文字不受影响。请确认相关文字已被标记包裹。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>换一台浏览器数据为何不同步？</summary>
+                    <div class="faq-a">本系统是<b>本地单机</b>应用，数据只存于当前电脑的 SQLite 中，不通过服务器同步。要迁移数据请使用导出 / 导入备份功能。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>如何恢复误删的角色？</summary>
+                    <div class="faq-a">到顶部导航「回收站」找到该角色，点「恢复」即可，标签、分组、属性与双方在库的关系会一并恢复；若已经在回收站「彻底删除」，则无法直接找回，可从之前导出的备份 zip 用追加导入恢复。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>为什么导入备份后图片丢失？</summary>
+                    <div class="faq-a">请确认导入的是系统导出的完整 zip（内含 JSON 与图片）；若仅导入 JSON 而缺少图片资源，图片会显示默认占位图。重新导出完整备份再导入即可。</div>
+                </details>
+                <details class="help-faq">
+                    <summary>角色状态之间会互相同步吗？</summary>
+                    <div class="faq-a"><b>不会</b>。每套「角色状态」都是完全独立的角色快照——修改某套状态的人际关系、标签、图集、故事、合集绑定，<b>不会自动改动其他状态</b>，需要进入编辑弹窗切换状态后单独编辑。编辑弹窗顶部有提示条明确当前正在编辑的状态，避免误以为修改全局生效。</div>
+                </details>
+            </section>
+
+            <!-- 搜索无结果空状态 -->
+            <div id="help-empty" class="empty-tip hidden">
+                <div class="empty-icon">🔍</div>
+                <div class="empty-main">未找到相关说明</div>
+                <div class="empty-sub">换个关键词试试，或清空搜索框查看全部章节</div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/help.js?v=202610111"></script>
+{% endblock %}

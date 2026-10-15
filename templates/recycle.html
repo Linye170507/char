@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-wrap">
+    <!-- 标题区 -->
+    <div class="sec-title">回收站
+        <a class="help-q" href="/help#h-recycle" title="查看回收站与软删除帮助说明｜删除的角色 / 分组 / 关系 / 资料 / 合集 / 章节先进入这里，可恢复；标签与浏览记录为直接删除不进回收站">?</a>
+    </div>
+
+    <div class="paper" style="padding:18px 20px;margin-bottom:16px;">
+        <!-- 工具栏：分类筛选 + 搜索 + 批量操作 -->
+        <div class="recycle-toolbar">
+            <div class="recycle-tabs" id="rc-tabs">
+                <button class="btn btn-xs btn-outline on" data-type="">全部</button>
+                <button class="btn btn-xs btn-outline" data-type="character">角色</button>
+                <button class="btn btn-xs btn-outline" data-type="group">分组</button>
+                <button class="btn btn-xs btn-outline" data-type="relation">关系</button>
+                <button class="btn btn-xs btn-outline" data-type="world">世界观资料</button>
+                <button class="btn btn-xs btn-outline" data-type="collection">故事合集</button>
+                <button class="btn btn-xs btn-outline" data-type="chapter">章节</button>
+            </div>
+            <input id="rc-search" class="inp" style="max-width:240px;" placeholder="搜索回收站内容…">
+            <div class="recycle-batch">
+                <label class="rc-check-all text-xs text-muted">
+                    <input type="checkbox" id="rc-all"> 全选
+                </label>
+                <button class="btn btn-sm" id="rc-restore" data-edit-only title="将勾选项目恢复到原位置">↩ 批量恢复</button>
+                <button class="btn btn-danger btn-sm" id="rc-purge" data-edit-only title="彻底删除后数据无法恢复">✕ 批量彻底删除</button>
+            </div>
+        </div>
+        <div class="warn-line gold mt-2">回收站中的内容仍占用数据库空间；只有「彻底删除」才会清除记录，磁盘图片文件还会再向你确认一次后才删除。</div>
+    </div>
+
+    <!-- 列表容器 -->
+    <div id="rc-list"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/recycle.js"></script>
+{% endblock %}

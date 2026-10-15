@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{# ================= 合集故事阅读主页（合集体 + 章节目录 + 章节阅读） ================= #}
+{% block content %}
+<div class="page-wrap">
+
+    <!-- 返回合集列表 -->
+    <a href="/collections" class="btn btn-outline btn-sm" style="margin-bottom:12px">← 返回合集列表</a>
+
+    <!-- 合集详情容器（由 collections.js 渲染：头部关联角色/世界观 + 章节目录 + 正文阅读区） -->
+    <div id="col-detail"></div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{# ECharts：合集关系子图使用（与人物关系页同版本） #}
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/vendor/html2canvas.min.js"></script>
+<script src="/static/js/collections.js?v=202610145"></script>
+{% endblock %}
