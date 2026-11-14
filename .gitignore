@@ -31,3 +31,7 @@ Thumbs.db
 
 # ---- 日志 ----
 *.log
+
+static/uploads/
+backups/
+.playwright-cli/

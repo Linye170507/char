@@ -2008,7 +2008,10 @@ window.OC.editFactory = function (H) {
                     async () => {          // 回滚后刷新本分支数据，保持编辑器不关闭
                         syncAllBranches();   // 先回写各分支未同步输入，避免刷新覆盖
                         try {
-                            const fresh = await api(API_CHARS + "/" + ctx.char.id);
+                            // ⚠ 必须携带当前编辑状态：快照按「角色-状态」颗粒度回滚，
+                            //   不带 state 会拉到默认状态分支，覆盖本状态回滚后的内容
+                            const fresh = await api(API_CHARS + "/" + ctx.char.id +
+                                (ctx.stateId ? "?state=" + ctx.stateId : ""));
                             const freshMap = {};
                             branchList(fresh).forEach(x => { if (x.id) freshMap[x.id] = x; });
                             ctx.branches = ctx.branches.map(b => {   // 已保存分支以服务器（回滚后）数据为准；未保存新分支原样保留
@@ -3254,6 +3257,23 @@ window.OC.editFactory = function (H) {
         }));
     }
 
+    /** 以服务端数据刷新图集，同时保留本次会话未落库的编辑现场（新建子图集 / 图内未保存图片）。
+        ⚠ 整体重建会把未落库内容全部丢弃（历史缺陷：删一张图整个新建子图集消失），
+        故已落库图集/图片以服务器为准、未落库条目原样合并保留 */
+    function applyFreshAlbums(fresh) {
+        const ctx = H.editCtx;
+        if (!ctx) return;
+        const local = ctx.albums || [];
+        ctx.albums = buildAlbums(fresh).map(fa => {
+            const lo = local.find(a => a.id && +a.id === +fa.id);
+            if (!lo) return fa;
+            return Object.assign({}, fa, { images: fa.images.concat((lo.images || []).filter(i => !i.id)) });
+        }).concat(local.filter(a => !a.id));
+        // 封面：本地仍指向现存图片则保留（可能尚未落库），否则以服务端为准
+        const paths = new Set(ctx.albums.flatMap(a => a.images).map(i => i.path).filter(Boolean));
+        if (!ctx.formCover || !paths.has(ctx.formCover)) ctx.formCover = fresh.cover || null;
+    }
+
     /** 单个子图集编辑块 HTML（名称 / 备注 / 上传 / 图片网格，含拖拽把手） */
     function albumBlockHTML(al, ai, formCover) {
         const isCover = p => p && p === formCover;
@@ -3397,17 +3417,16 @@ window.OC.editFactory = function (H) {
                 try {
                     await api("/api/images/" + item.id, { method: "DELETE" });
                     toast("图片已移入图集回收站", "ok");
-                    // 同步最新图集与封面（后端已自动回退封面）
-                    // ⚠ 必须携带当前编辑状态：不带 state 会拉到默认状态数据，
-                    //   把编辑现场错误替换成另一套图集（后续保存将误删本状态图集）
-                    const fresh = await api(API_CHARS + "/" + ctx.char.id +
-                        (ctx.stateId ? "?state=" + ctx.stateId : ""));
-                    ctx.albums = buildAlbums(fresh);
-                    ctx.formCover = fresh.cover || null;
-                } catch (e) { toast(e.message, "error"); }
-            } else {
-                al.images.splice(idx, 1);
-                if (ctx.formCover === item.path) ctx.formCover = al.images.length ? al.images[0].path : null;
+                } catch (e) { toast(e.message, "error"); return; }
+            }
+            // 本地同步删除，不整表重取图集：
+            // ⚠ 此前删除已有图片后用服务端数据整体重建 ctx.albums，会把本次编辑会话
+            //   尚未落库的子图集（新建图集及其图片、改名/备注/排序）全部丢弃——
+            //   表现为「删除一张图片，整个子图集消失」。
+            al.images.splice(idx, 1);
+            // 封面回退同步：后端已自动回退为首图集首图，本地按剩余图片同口径计算
+            if (ctx.formCover === item.path) {
+                ctx.formCover = ctx.albums.flatMap(a => a.images).map(i => i.path).find(Boolean) || null;
             }
             renderAlbums();
             markDirty();
@@ -3565,9 +3584,11 @@ window.OC.editFactory = function (H) {
                         toast(restore ? "已恢复" : "已彻底删除", "ok");
                         row.remove();
                         // 同步编辑区图集状态
-                        const fresh = await api(API_CHARS + "/" + ctx.char.id);
-                        ctx.albums = buildAlbums(fresh);
-                        ctx.formCover = fresh.cover || null;
+                        // ⚠ 必须携带当前编辑状态：不带 state 会拉到默认状态数据，
+                        //   把编辑现场错误替换成另一套图集（后续保存将误删本状态全部子图集）
+                        const fresh = await api(API_CHARS + "/" + ctx.char.id +
+                            (ctx.stateId ? "?state=" + ctx.stateId : ""));
+                        applyFreshAlbums(fresh);
                         renderAlbums();
                     } catch (e) { toast(e.message, "error"); }
                 };
